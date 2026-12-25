@@ -166,6 +166,11 @@
   .report span { position: absolute; right: 12px; bottom: 10px; transform: rotate(-9deg); border: 2px solid #2e9a4e; color: #2e9a4e; font: 800 12px/1 var(--display);
                  letter-spacing: 2px; padding: 4px 8px; opacity: 0; transition: opacity .15s .9s; }
   .report.on span { opacity: 1; }
+  .heads { position: absolute; left: 50%; top: calc(12px + var(--top)); transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 2; width: max-content; max-width: calc(100vw - 32px);
+           font: 700 11px/1.25 var(--display); letter-spacing: 2px; color: #e9ebee; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .55); }
+  .heads small { display: block; font-size: 9px; letter-spacing: 3px; opacity: .85; }
+  .heads .dots { font-size: 20px; letter-spacing: 7px; line-height: 1.1; margin-left: 7px; }
+  .heads b { display: block; margin-top: 3px; letter-spacing: 1.5px; }
   #proSkip { position: absolute; right: 16px; top: calc(14px + var(--top)); z-index: 5; }
   .intro .tap { position: absolute; left: 0; right: 0; bottom: calc(28px + var(--bottom)); font: 600 12px/1 var(--display); letter-spacing: 3px; text-transform: uppercase; color: #a993c9; }
   .controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 13px; color: var(--muted); margin: 0; }
@@ -232,6 +237,7 @@
   <div class="boss" id="boss" hidden><b id="bossName">Deadwood</b><div class="bar"><i id="bossBar"></i></div></div>
   <div class="knifebar" id="knifeBar" hidden><b>HALF A KNIFE</b><div class="bar"><i id="durBar"></i></div><span id="durNum"></span></div>
   <div class="report" id="report" aria-hidden="true"><small>PATROL REPORT</small><b>ONE DEADWOOD</b><i>KILLED BY</i><em>Sterling</em><span>WITNESSED</span></div>
+  <div class="heads" id="heads" hidden><div id="headTop"><small>HEADS</small><div class="dots" id="headDots"></div></div><div id="headNotes"></div></div>
   <div class="meter" id="air" hidden><span id="airlabel">AIR</span><div class="bar"><i id="airbar"></i></div><span id="airnum"></span></div>
   <div class="count" id="count" hidden><i>SECONDS</i><b id="countnum"></b></div>
   <div class="ep" id="ep"><b id="epT"></b><i id="epS"></i><em id="epV"></em></div>
@@ -368,7 +374,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 700);
 // the show's world: misty neutral greys by day, a deep blue-grey at night, one glowing colour at a time
 const FOG = { day: new THREE.Color(0xc2c4c7), night: new THREE.Color(0x34415f), pit: new THREE.Color(0x17181b),
-  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40) };
+  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28) };
 scene.fog = new THREE.Fog(FOG.day.clone(), 16, 160);
 scene.background = scene.fog.color;
 const hemi = new THREE.HemisphereLight(0xf2f4f6, 0x55585e, 0.95); scene.add(hemi);
@@ -705,7 +711,7 @@ function figure(o = {}) {
     hi.add(hood); body.add(dress);
   }
   if (o.hair) { // Sterling: white hair swept up and back
-    const wm = lam(0xf2f3f5);
+    const wm = lam(o.hairColor || 0xf2f3f5); // (white for Sterling, pink for Cleo)
     const top = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), wm); top.position.y = 2.33;
     const sweep = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.0, 6), wm); sweep.position.set(0.08, 2.86, -0.18); sweep.rotation.set(-1.15, 0, -0.4); sweep.scale.set(1.25, 1, 0.55);
     hi.add(top, sweep); if (accLine) { rim(top, 1.07); rim(sweep, 1.1); }
@@ -1488,15 +1494,26 @@ function flash(color, strength = .55) { const f = $("flash"); f.style.transition
 
 let dq = null;
 function dialog(lines, done) { dq = { lines, i: 0, done }; showLine(); }
+function stopLineClip() { if (dq && dq.clip) { try { dq.clip.pause(); } catch (e) {} dq.clip = null; } }
 function showLine() {
-  const [who, text, fx] = dq.lines[dq.i];
-  $("who").textContent = who || "Geoffrey"; $("line").textContent = text; VOICE.say(text, who || ""); dq.t = 1.6 + text.length / 13; $("dialog").hidden = false; $("prompt").hidden = $("tbTalk").hidden = true;
+  const [who, text, f3, f4] = dq.lines[dq.i], clip = typeof f3 === "string" ? f3 : f4, fx = typeof f3 === "function" ? f3 : null; // [who, text, effect?, show clip?]
+  $("who").textContent = who || "Geoffrey"; $("line").textContent = text; dq.t = dq.est = 1.6 + text.length / 13; $("dialog").hidden = false; $("prompt").hidden = $("tbTalk").hidden = true;
   $("game").classList.add("talking");
+  stopLineClip();
   if (fx) fx();
+  if (clip) { // the show's own voice for this line; the line stays up exactly as long as it talks
+    VOICE.note(text);
+    try {
+      const a = clipAudio(`vo/${clip}.mp3`), me = dq, at = dq.i; dq.clip = a;
+      a.onloadedmetadata = () => { if (dq === me && dq.i === at && isFinite(a.duration) && a.duration > 0) dq.t = a.duration + 0.4 - (dq.est - dq.t); };
+      a.onerror = () => { if (dq === me && dq.i === at) VOICE.say(text, who || ""); };
+      const pr = a.play(); if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) { VOICE.say(text, who || ""); }
+  } else VOICE.say(text, who || "");
 }
 function advance() {
   if (!dq) return;
-  dq.i++;
+  stopLineClip(); dq.i++;
   SFX.next();
   if (dq.i >= dq.lines.length) { const done = dq.done; dq = null; $("dialog").hidden = true; $("game").classList.remove("talking"); if (done) done(); }
   else showLine();
@@ -1982,6 +1999,8 @@ const QUESTS = [
     hint: () => S.crossed ? "Tell the old man that Jill sent you." : has("Green rope") ? "Use the rope at the bridge with no middle." : "Take the road north, past the prison, to the bridge.",
     target: () => S.crossed ? oldMan.pos : ropeSouth.pos },
   { title: "Prove yourself in the hole", hint: () => "The top of the wall was broken off. Climb down.", target: () => holeSpot.pos },
+  { title: "Prove yourself in the cage", hint: () => cageHint(), target: () => null },
+  { title: "A dragon that owes me its life", hint: () => "To be continued.", target: () => null },
 ];
 function setQuest(i) { S.quest = i; save(); }
 
@@ -2029,7 +2048,7 @@ function talkOldMan() {
 }
 function talkHole() {
   if (S.quest < 6) return toast("The top of the wall was broken off.");
-  dialog([["", "I climbed down slowly."]], endCard);
+  dialog([["", "I climbed down slowly."]], startEp5);
 }
 
 // ---------------- the knife ----------------
@@ -2309,6 +2328,7 @@ function enterSink(s) {
               : "Another one. About a minute of air, and a few packs with rent still inside.", 8);
 }
 function roomSwing() {
+  if (room.kind === "cage") return cageSwing();
   if (room.kind === "visit" || room.kind === "house" || (room.kind === "pit" && P.cd > 0)) return;
   P.cd = 0.5; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(room.kind !== "pit");
   if (room.kind === "pit") { ringFx(P.pos, 4.5, HEX.green); return; }
@@ -2485,6 +2505,7 @@ $("menu").addEventListener("click", e => {
   else if ("restart" in t.dataset) askRestart();
   else if ("restartYes" in t.dataset) restartGame();
   else if (t.dataset.vote) castVote(t.dataset.vote);
+  else if (t.dataset.vote5) castVote5(t.dataset.vote5);
 });
 function doSummon() {
   if (slots.length !== 3) return;
@@ -2500,7 +2521,17 @@ function doSummon() {
   const witnessed = rank !== "grey" && witness("summon"); // a grey in front of the guards: nobody cares
   if (witnessed) goWanted();
   let name, what;
-  if (S.ep1 === "boss" || S.ep1 === "pinned") { // under its jaws with three greys: Mom's promise, or this. Green. The other half.
+  if (room && room.kind === "cage") { // the show's own rolls in the cage: six grey junk, then the blue
+    if (E5.junk >= 6 || used.includes("blue")) {
+      if (!used.includes("blue") && S.sparks.blue > 0) { S.sparks.blue--; S.sparks.grey++; } // (two greys and the blue)
+      rank = "blue"; name = "Blue greaves"; what = "They stick to anything."; if (!has(name)) addItem(name); showGear(); E5.greaves = true; later(0.4, ep5Greaves);
+    } else {
+      rank = "grey"; name = CAGE_JUNK[E5.junk]; E5.junk++; S.junk++;
+      what = E5.junk === 1 ? `It caught the light. They chase what shines. ${PRESS} ${KEY.junk} to throw it.` : "They chase what shines.";
+      if (E5.junk === 2) later(0.4, () => playClip("ep5_17", "A pan. A bucket. A helmet. A boot. A second spoon."));
+      if (E5.junk === 6) later(0.4, () => playClip("ep5_18", "Four greys left. And the blue one."));
+    }
+  } else if (S.ep1 === "boss" || S.ep1 === "pinned") { // under its jaws with three greys: Mom's promise, or this. Green. The other half.
     rank = "green"; name = "The other half"; what = "Of my knife. It fit. Now it was whole.";
     S.knife = "green"; S.reach = 4.5; later(0.1, ep1Whole);
   } else if (S.ep1 === "ash") { // "So, I tried again." Green again: a collar.
@@ -2550,7 +2581,7 @@ function reveal(rank, name, what) {
 
 // ---------------- junk, the cloak, getting hurt ----------------
 function throwJunk() {
-  if (busy() || S.junk <= 0 || room) return;
+  if (busy() || S.junk <= 0 || (room && room.kind !== "cage")) return;
   S.junk--;
   const f = new V3(Math.sin(camYaw), 0, Math.cos(camYaw)), to = P.pos.clone().addScaledVector(f, 12);
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.4), basic(0xdfe4ea)); m.add(glow(0xffffff, 3));
@@ -2585,10 +2616,11 @@ function updateSleep() { // the little zz over whoever is asleep
 }
 function respawnSpot() { return S.quest <= 1 ? HOME_SPOT : S.quest <= 4 ? MARSH_EDGE : ROAD_START; }
 function hurt(n) {
-  if (P.hurtCD > 0 || busy() || room) return;
+  if (P.hurtCD > 0 || busy() || (room && room.kind !== "cage")) return;
   P.hurtCD = .6; P.calm = 0; P.hp -= has("Green breastplate") ? n / 2 : n; shakeT = .25; SFX.hurt();
   flash("radial-gradient(ellipse at center, rgba(255,40,40,0) 45%, rgba(255,40,40,.85) 100%)", .7);
   if (P.hp <= 0) {
+    if (room && room.kind === "cage") { SFX.down(); return cageDown(); }
     const lost = Math.floor(total() / 3); spend(lost); P.hp = P.max; P.hurtCD = 3; P.safeT = 4; SFX.down();
     const s = respawnSpot(); P.pos.set(s.x, 0, s.z); P.vy = 0; snapCamera();
     if (S.wanted) { S.wanted = false; for (const g of guards) { g.state = "patrol"; g.chase = 0; g.mark.visible = false; } } // dying ends it
@@ -2610,6 +2642,7 @@ addEventListener("keydown", e => {
   if (menuOpen) {
     if (e.repeat) return;
     if (menuKind === "vote") { if (k === "a" || k === "1") castVote("a"); else if (k === "b" || k === "2" || k === "enter") castVote("b"); return; }
+    if (menuKind === "vote5") { if (k === "a" || k === "1" || k === "enter") castVote5("a"); else if (k === "b" || k === "2") castVote5("b"); return; }
     if (menuKind === "pause") { if (k === "escape" || k === "p") closeMenu(); else if (k === "enter" || k === " ") { const b = document.activeElement && document.activeElement.closest && document.activeElement.closest("#menu button") || $("menu").querySelector("button"); if (b) b.click(); } return; }
     if ($("menu").querySelector(".reveal")) { const cont = $("menu").querySelector(".reveal [data-close]"); if (cont && ["enter", " ", "e", "escape", "b"].includes(k)) cont.click(); return; }
     if (k === "escape" || k === "b") closeMenu();
@@ -2626,7 +2659,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => keys.delete(keyOf(e)));
 addEventListener("blur", () => keys.clear());
-function jump() { if (busy() || P.roping || !P.ground || E1.pin) return; P.vy = has("Blue greaves") ? 11.5 : 7.4; P.ground = false; SFX.jump(); }
+function jump() { if (busy() || P.roping || !P.ground || E1.pin) return; if (room && room.kind === "cage" && E5.greaves && E5.stage === "fight" && !E5.climb && !E5.hang) return startClimb(); P.vy = has("Blue greaves") ? 11.5 : 7.4; P.ground = false; SFX.jump(); }
 const canvas = $("c");
 let drag = null;
 canvas.addEventListener("pointerdown", e => { if (e.pointerType === "touch") return; drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button }; canvas.setPointerCapture(e.pointerId); });
@@ -2718,6 +2751,7 @@ function updatePlayer(dt, t) {
     const r = P.roping; r.t += dt / 1.1; const k = smooth(Math.min(1, r.t));
     P.pos.set(BRIDGE_X, DECK_Y + Math.sin(k * Math.PI) * 4, r.z0 + (r.z1 - r.z0) * k);
     if (r.t >= 1) { P.roping = null; if (P.pos.z < RIVER_Z && !S.crossed) { S.crossed = true; save(); } }
+  } else if (E5.climb || E5.hang) { climbStep(dt);
   } else {
     let ix = 0, iz = 0;
     if (!busy() && !E1.pin) { // (pinned under the deadwood's jaws: nowhere to go)
@@ -2738,6 +2772,7 @@ function updatePlayer(dt, t) {
       if (room.kind === "house") { // the walls, and the table, the bed and the stove
         nx.x = clamp(nx.x, HOUSE.x - HOUSE.hw + 0.45, HOUSE.x + HOUSE.hw - 0.45); nx.z = clamp(nx.z, HOUSE.z - HOUSE.hd + 0.45, HOUSE.z + HOUSE.hd - 0.35);
         for (const b of HOUSE.blocks) { const dx = nx.x - (HOUSE.x + b.x), dz = nx.z - (HOUSE.z + b.z), d = Math.hypot(dx, dz), r = b.r + 0.35; if (d < r && d > 1e-4) { nx.x += dx / d * (r - d); nx.z += dz / d * (r - d); } }
+      } else if (room.kind === "cage") { nx.x = clamp(nx.x, CAGE.x - CAGE.hw + 1.2, CAGE.x + CAGE.hw - 1.2); nx.z = clamp(nx.z, CAGE.z - CAGE.hd + 1.2, CAGE.z + CAGE.hd - 1.2);
       } else {
         const c = room.kind === "pit" ? PIT : room.kind === "visit" ? VISIT : SINK;
         const dx = nx.x - c.x, dz = nx.z - c.z, d = Math.hypot(dx, dz); if (d > c.r) { nx.x = c.x + dx / d * c.r; nx.z = c.z + dz / d * c.r; }
@@ -2770,6 +2805,7 @@ function updatePlayer(dt, t) {
   }
   if (P.swing > 0) { player.userData.armBusy = true; player.userData.armR.rotation.x = -2.2 + (1 - P.swing / 0.25) * 2.6; }
   else if (!P.knives.length && player.userData.armBusy) player.userData.armBusy = false;
+  player.rotation.z = E5.hang ? Math.PI : 0; // (upside down, his greaves stuck to the chain roof)
   if (E1.pin) { // pinned on his back under its jaws, half a knife held up against its teeth
     const u = player.userData; player.rotation.x = -1.38; player.position.y = P.pos.y + 0.32;
     u.armR.rotation.x = u.armL.rotation.x = -1.5 + Math.sin(t * 30) * 0.03; u.foreR.rotation.x = u.foreL.rotation.x = -0.55;
@@ -3048,7 +3084,7 @@ function tick(dt, t) {
   if (P.calm > 5 && P.hp < P.max) P.hp = Math.min(P.max, P.hp + dt * .25);
   if (S.quest === 0 && !PRO.on && !E2.on && (!S.ep1 || S.ep1 === "done")) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
   updateTimers(dt); updateKnives(dt); updateEnemies(dt, t); updateGuards(dt, t); updateWatchers(dt, t); updateMother(dt);
-  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateSleep(); triggers();
+  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateSleep(); triggers();
   if (!room && S.daylight < .4 && !inTown(P.pos) && Math.random() < dt * 0.6) SFX.chirp(); // crickets at night
   if (room && room.kind !== "visit" && room.kind !== "house" && Math.random() < dt * 0.5) SFX.drip();
   if (!room && !P.roping && P.cloak <= 0 && P.safeT <= 0 && !scene2 && S.quest >= 3) for (const s of sinkholes) if (s.alive && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.3) { enterSink(s); break; }
@@ -3070,9 +3106,10 @@ function camBlock(target, want) {
 function updateCamera(dt) {
   const target = P.pos.clone(); target.y += 2.3 * player.scale.y; // (lower for the kid)
   if (E1.pin && E1.boss) target.lerp(new V3(E1.boss.pos.x, target.y + 1.6, E1.boss.pos.z), 0.4); // pinned: frame him and the jaws over him
-  const dist = room ? Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7) : camDist;
+  const dist = room ? (room.kind === "cage" ? camDist + 5 : Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7)) : camDist;
+  if (E5.hang) target.y -= 4.4;
   const off = new V3(-Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(dist);
-  const want = target.clone().add(off);
+  const want = target.clone().add(off); if (room && room.kind === "cage") want.y = Math.min(want.y, CAGE.h - 1.2);
   const gy = groundAt(want.x, want.z) + 0.8; if (want.y < gy) want.y = gy;
   if (!room) want.copy(camBlock(target, want));
   if (camera.position.distanceTo(want) > 40) camera.position.copy(want); else camera.position.lerp(want, 1 - Math.pow(0.0004, dt));
@@ -3085,8 +3122,8 @@ const RIM_WHITE = new THREE.Color(1, 1, 1);
 function applyLight() { applySceneLight(); RIM.color.copy(scene.fog.color).lerp(RIM_WHITE, room ? 0.24 : 0.3); }
 function applySceneLight() {
   if (room) {
-    scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind]); scene.fog.near = 4; scene.fog.far = room.kind === "visit" ? 26 : 40;
-    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : .45; sun.intensity = .08;
+    scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind]); scene.fog.near = room.kind === "cage" ? 30 : 4; scene.fog.far = room.kind === "visit" ? 26 : room.kind === "cage" ? 210 : 40;
+    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : room.kind === "cage" ? .62 : .45; sun.intensity = .08;
   } else {
     const d = S.daylight;
     scene.fog.color.copy(FOG.night).lerp(FOG.day, d);
@@ -3139,6 +3176,11 @@ function hud(dt) {
   } else $("compass").hidden = true;
   const boss = !room && enemies.find(e => e.kind === "deadwood" && e.alive && e.awake && distXZ(e.pos, P.pos) < 32);
   $("knifeBar").hidden = !(S.knife === "half" && (S.ep1 === "boss" || S.ep1 === "pinned" || boss)); $("durBar").style.width = `${S.dur / 6 * 100}%`; $("durNum").textContent = S.dur <= 4 ? `DURABILITY ${S.dur}` : "";
+  { const hv = !!(room && room.kind === "cage" && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
+    $("heads").hidden = !hv;
+    if (hv && key !== E5.hudKey) { E5.hudKey = key; $("headTop").hidden = !E5.hud;
+      $("headDots").innerHTML = E5.hud ? DRAGON.heads.map(h => `<span style="color:${CSS[h.col]}">${h.alive && E5.lit.has(h.col) ? "\u25c6" : "\u25c7"}</span>`).join("") : "";
+      $("headNotes").innerHTML = E5.notes.map(([txt, c]) => `<b style="color:${c}">${esc(txt)}</b>`).join(""); } }
   $("boss").hidden = !boss; if (boss) $("bossBar").style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
   const air = room && (room.kind === "sink" || room.kind === "mother"); // the show's "AIR ▬▬▬ 51" across the top
   $("air").hidden = !air;
@@ -3184,6 +3226,8 @@ function startGame(saved, ep1) {
   $("hud").hidden = false; $("touch").hidden = !TOUCH; $("keys").hidden = TOUCH;
   $("next").textContent = "";
   if (saved && S.visited && S.quest <= 2) return enterPit();
+  if (saved && S.quest === 7) return startEp5(); // (the cage starts over)
+  if (saved && S.quest >= 8) return endCard();
   if (!saved && ep1) startEp1();
   else if (!saved) introEp2();
   else toast("Welcome back.", 2);
@@ -3567,6 +3611,344 @@ function updateEp1(dt, t) {
     if (spawnEp1Boss()) E1.again = false;
   }
 }
+// ---------------- episode 5: "You told me to trust him. I woke up in a cage with a three-headed dragon." ----------------
+// Under the lighthouse: a hall of anchor chain (walls and roof), ten apprentices with purples and the old man with the gold
+// outside the bars, not a word. One dragon, three heads, a light in each throat. Cut one and the other two breathe it back:
+// it takes two heads to grow one, so two have to go at once. After the first grows back it won't let him near (every head
+// stays past forty feet), but they chase what shines: junk, and then the blue greaves on his legs as he hangs from the roof.
+const CAGE = { x: 6000, z: 6000, hw: 80, hd: 70, h: 46 };
+const CAGE_JUNK = ["A spoon", "A pan", "A bucket", "A helmet", "A boot", "A second spoon"];
+const E5 = { t: 0, fired: new Set(), stage: "", phase: 1, junk: 0, lures: 0, greaves: false, climb: null, hang: null, regrow: null, voteT: 0, built: false, hud: false, lit: new Set(), notes: [], won: false };
+let DRAGON = null;
+const NECK_G = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), JOINT_G = new THREE.SphereGeometry(1, 10, 7);
+const DRAGON_SKULL = (() => { // long and white: a big socket, a snout full of fangs, two horns swept back, and a jaw that drops
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), E = (x, y, z) => new THREE.Euler(x, y, z);
+  const skull = [[new THREE.BoxGeometry(1.1, 0.95, 1.2), V(0, 0.1, 0)], [new THREE.BoxGeometry(0.74, 0.55, 2.0), V(0, -0.06, 1.5)],
+    [new THREE.ConeGeometry(0.15, 1.8, 5), V(-0.34, 0.78, -0.6), E(-1.05, 0, 0.2)], [new THREE.ConeGeometry(0.15, 1.8, 5), V(0.34, 0.78, -0.6), E(-1.05, 0, -0.2)]];
+  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) skull.push([new THREE.ConeGeometry(0.055, 0.34, 4), V(sx * 0.27, -0.42, 0.8 + k * 0.22), E(Math.PI, 0, 0)]);
+  const jaw = [[new THREE.BoxGeometry(0.62, 0.2, 2.0), V(0, -0.1, 1.0)]];
+  for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) jaw.push([new THREE.ConeGeometry(0.05, 0.3, 4), V(sx * 0.22, 0.12, 0.45 + k * 0.33)]);
+  return { skull: merged(skull, false), jaw: merged(jaw, false) };
+})();
+function chainTex(grid, rx, ry) { // the show's anchor chain: oval links, one face-on and the next edge-on, pale grey with a dark edge
+  return canvasTex(64, 64, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    const link = (cx, cy, vert, face) => {
+      x.beginPath();
+      if (face) x.ellipse(cx, cy, vert ? 6.5 : 9.5, vert ? 9.5 : 6.5, 0, 0, Math.PI * 2);
+      else if (vert) { x.moveTo(cx, cy - 9); x.lineTo(cx, cy + 9); } else { x.moveTo(cx - 9, cy); x.lineTo(cx + 9, cy); }
+      x.strokeStyle = "#1c2026"; x.lineWidth = 6.5; x.stroke(); x.strokeStyle = "#a7aeb8"; x.lineWidth = 3; x.stroke();
+    };
+    for (let y = 0; y < h; y += 16) link(32, y + 8, true, (y / 16) % 2 === 0);
+    if (grid) for (let xx = 0; xx < w; xx += 16) if (Math.abs(xx + 8 - 32) > 10) link(xx + 8, 32, false, (xx / 16) % 2 === 1);
+  }, rx, ry);
+}
+function buildCage() {
+  const g = new THREE.Group(), C = CAGE, cm = (tex) => new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, color: 0xc9ced6 });
+  const tiles = canvasTex(128, 128, (x, w, h) => { x.fillStyle = "#2a2e36"; x.fillRect(0, 0, w, h); x.strokeStyle = "#3e444e"; x.lineWidth = 3; x.strokeRect(1.5, 1.5, w - 3, h - 3);
+    x.strokeStyle = "#22252b"; x.lineWidth = 1.5; x.beginPath(); x.moveTo(64, 0); x.lineTo(64, h); x.moveTo(0, 64); x.lineTo(w, 64); x.stroke(); }, C.hw * 2 / 9, C.hd * 2 / 9);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(C.hw * 2, C.hd * 2), new THREE.MeshLambertMaterial({ map: tiles })); floor.rotation.x = -Math.PI / 2; floor.position.set(C.x, 0.02, C.z); g.add(floor);
+  for (let i = 0; i < 7; i++) { const a = i * 2.1, r = 14 + (i % 3) * 16, hole = new THREE.Mesh(new THREE.CircleGeometry(2.2 + (i % 2), 18), basic(0x0b0c0f)); hole.rotation.x = -Math.PI / 2; hole.position.set(C.x + Math.sin(a) * r * 1.4, 0.04, C.z + Math.cos(a) * r); g.add(hole); }
+  const wall = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), cm(chainTex(false, w / 2.6, h / 4.2))); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); };
+  wall(C.hd * 2, C.h, C.x - C.hw, C.h / 2, C.z, Math.PI / 2); wall(C.hd * 2, C.h, C.x + C.hw, C.h / 2, C.z, -Math.PI / 2); wall(C.hw * 2, C.h, C.x, C.h / 2, C.z + C.hd, Math.PI);
+  wall(C.hw - 11, C.h, C.x - (C.hw + 11) / 2, C.h / 2, C.z - C.hd, 0); wall(C.hw - 11, C.h, C.x + (C.hw + 11) / 2, C.h / 2, C.z - C.hd, 0); wall(22, C.h - 19, C.x, 19 + (C.h - 19) / 2, C.z - C.hd, 0); // (the gate)
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(C.hw * 2, C.hd * 2), cm(chainTex(true, C.hw * 2 / 5, C.hd * 2 / 5))); roof.rotation.x = Math.PI / 2; roof.position.set(C.x, C.h, C.z); g.add(roof);
+  const tunnel = new THREE.Mesh(new THREE.BoxGeometry(24, 20, 20), new THREE.MeshBasicMaterial({ color: 0x050607, side: THREE.BackSide })); tunnel.position.set(C.x, 9.9, C.z - C.hd - 10); g.add(tunnel);
+  const bars = []; for (let i = 0; i < 11; i++) bars.push([new THREE.BoxGeometry(0.35, 19, 0.35), new THREE.Vector3(-10 + i * 2, 9.5, 0)]);
+  bars.push([new THREE.BoxGeometry(22, 0.5, 0.4), new THREE.Vector3(0, 6, 0)], [new THREE.BoxGeometry(22, 0.5, 0.4), new THREE.Vector3(0, 13, 0)]);
+  world.cageGate = placed(merged(bars), lam(0x4a4f57)); world.cageGate.position.x += C.x; world.cageGate.position.z += C.z - C.hd - 0.6; g.add(world.cageGate);
+  // outside the north bars: ten apprentices, each with a purple, and the old man with the gold
+  world.cageCrowd = [];
+  const looks = [{ flatcap: true }, {}, { beret: true }, { cape: 0x2b2d31 }, { tophat: true }, { hair: true, hairColor: 0xff86c8, cleo: true }, { flatcap: true }, { cape: 0x3a3c42 }, {}, { beret: true }];
+  for (let i = 0; i < 11; i++) {
+    const old = i === 5, look = old ? { beret: true, color: 0x3b3c41 } : looks[i < 5 ? i : i - 1];
+    const f = figure(Object.assign({ cheap: true }, look)); f.position.set(C.x + (i - 5) * 4.2, 0, C.z + C.hd + 4.5); f.rotation.y = Math.PI; g.add(f);
+    const lit = glow(old ? HEX.gold : HEX.purple, old ? 2.6 : 1.5); lit.position.set(0, -0.6, 0.1); f.userData[old ? "handL" : "handR"].add(lit); // purple orbs; his gold, a starburst
+    world.cageCrowd.push(f);
+  }
+  for (const sx of [-1, 1]) { const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), basic(0xf4f6f8)); lamp.position.set(C.x + sx * 6, 21, C.z - C.hd + 0.4); lamp.add(glow(0xffffff, 4)); g.add(lamp); } // two round white lamps over the gate
+  scene.add(g); world.cage = g;
+}
+function makeDragon() {
+  const D = { g: new THREE.Group(), pos: new V3(CAGE.x, 0, CAGE.z - CAGE.hd - 16), yaw: 0, heads: [], legs: [], walk: 0, moving: false, shadow: blob(5.5) };
+  const g = D.g, body = new THREE.Mesh(cap(2.9, 11.5, 2.4), HIDE); body.rotation.x = Math.PI / 2; body.position.set(0, 8.6, 0); g.add(body); rim(body, 1.04);
+  for (let i = 0; i < 9; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.6 + (i % 3) * 0.5, 4), HIDE); sp.position.set(0, 11.2 + Math.sin(i / 8 * Math.PI) * 0.4, -4.6 + i * 1.15); sp.rotation.x = -0.35; g.add(sp); }
+  for (const [lx, lz] of [[-2.1, 3.6], [2.1, 3.6], [-2.1, -3.6], [2.1, -3.6]]) {
+    const leg = new THREE.Group(); leg.position.set(lx, 8, lz); g.add(leg);
+    const thigh = new THREE.Mesh(cap(0.95, 5, 0.7), HIDE); thigh.position.set(0, -2.1, 0.5); thigh.rotation.x = -0.25; leg.add(thigh); rim(thigh, 1.06);
+    const shin = new THREE.Mesh(cap(0.65, 5, 0.5), HIDE); shin.position.set(0, -5.6, 0.7); leg.add(shin); rim(shin, 1.07);
+    if (lz > 0) for (const cx of [-0.45, 0, 0.45]) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.1, 5), BONE); cl.position.set(cx, -7.7, 1.25); cl.rotation.x = 1.75; leg.add(cl); }
+    D.legs.push(leg);
+  }
+  let prev = new V3(0, 8.4, -5.5); // the tail, down and back along the floor
+  for (let i = 0; i < 6; i++) {
+    const nx = new V3(Math.sin(i * 0.7) * 1.4, Math.max(0.7, 8.4 - (i + 1) * 1.45), -5.5 - (i + 1) * 2.3), d = nx.clone().sub(prev);
+    const seg = new THREE.Mesh(cap(1.1 - i * 0.15, d.length() + 1.4, 1.0 - i * 0.15), HIDE); seg.position.copy(prev).add(nx).multiplyScalar(0.5); seg.quaternion.setFromUnitVectors(UP, d.normalize()); g.add(seg); rim(seg, 1.06); prev = nx;
+  }
+  scene.add(g);
+  ["green", "purple", "blue"].forEach((col, i) => { // left, middle (the tallest), right
+    const side = i - 1, h = { col, side, alive: true, grow: 1, strike: 0, cd: 1.5 + i * 1.4, lure: null, segs: [], joints: [], pos: new V3(), aim: null, bitP: false, endPos: null };
+    h.base = new V3(side * 1.9, side ? 10.4 : 11.2, 5.4); h.rest = new V3(side * 15, side ? 22 : 27, side ? 7 : 9);
+    for (let k = 0; k < 7; k++) { const s = new THREE.Mesh(NECK_G, HIDE), r = new THREE.Mesh(NECK_G, RIM); scene.add(s, r); h.segs.push([s, r]); }
+    for (let k = 0; k < 8; k++) { const j = new THREE.Mesh(JOINT_G, HIDE); scene.add(j); h.joints.push(j); }
+    const head = new THREE.Group(); head.add(placed(DRAGON_SKULL.skull, BONE), placed(DRAGON_SKULL.skull, INKRIM, 1.05));
+    const em = basic(HEX[col]); for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), em); e.position.set(sx * 0.56, 0.2, 0.2); e.rotation.y = sx * Math.PI / 2; head.add(e); }
+    const jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.1); jaw.add(new THREE.Mesh(DRAGON_SKULL.jaw, BONE)); head.add(jaw);
+    const throat = glow(HEX[col], 4.2); throat.position.set(0, -0.85, -0.35); head.add(throat); // the light in its throat: the spark it drops
+    head.scale.setScalar(1.15); scene.add(head); h.head = head; h.jaw = jaw;
+    h.stump = glow(HEX[col], 3.4); scene.add(h.stump);
+    h.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.4, 1, 10, 1, true), new THREE.MeshBasicMaterial({ color: HEX[col], transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(h.beam);
+    D.heads.push(h);
+  });
+  return D;
+}
+const bez = (a, c, b, t) => new V3().addScaledVector(a, (1 - t) * (1 - t)).addScaledVector(c, 2 * (1 - t) * t).addScaledVector(b, t * t);
+function drawNeck(h, B, H, n) { // an arched neck from its root on the body to the head, in stretched pieces
+  const C = B.clone().lerp(H, 0.5); C.y = Math.max(B.y, H.y) + B.distanceTo(H) * 0.18;
+  let prev = B.clone();
+  for (let k = 0; k < 7; k++) {
+    const [s, r] = h.segs[k], j = h.joints[k], vis = k < n; s.visible = r.visible = j.visible = vis; if (!vis) continue;
+    const p = bez(B, C, H, (k + 1) / n), d = p.clone().sub(prev), len = Math.max(0.01, d.length()), rad = 0.95 - 0.42 * (k / 6);
+    s.position.copy(prev).add(p).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(UP, d.normalize()); s.scale.set(rad, len, rad);
+    r.position.copy(s.position); r.quaternion.copy(s.quaternion); r.scale.set(rad + 0.09, len, rad + 0.09);
+    j.position.copy(prev); j.scale.setScalar(rad); prev = p;
+  }
+  const last = h.joints[7]; last.visible = true; last.position.copy(prev); last.scale.setScalar(n === 7 ? 0.5 : 0.62);
+}
+const dragonWorld = v => v.clone().applyAxisAngle(UP, DRAGON.yaw).add(DRAGON.pos);
+function showDragon(v) {
+  const D = DRAGON; D.g.visible = D.shadow.visible = v;
+  for (const h of D.heads) { h.head.visible = v && h.alive; h.segs.forEach(([s, r]) => { s.visible = r.visible = v; }); h.joints.forEach(j => { j.visible = v; }); h.beam.visible = false; h.stump.visible = false; }
+}
+function updateDragon(dt, t) {
+  const D = DRAGON; if (!D || !room || room.kind !== "cage" || !D.g.visible) return;
+  const me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z), st = E5.stage;
+  // the body: through the gate, then always far from him (round him, never into a corner)
+  let goal = null, speed = 5;
+  if (st === "enter") goal = new V3(CAGE.x, 0, CAGE.z - 30);
+  else if (st === "fight" || st === "won" || st === "beg" || st === "vote") {
+    const keep = st === "beg" || st === "vote" ? 26 : st === "won" ? 34 : E5.regrow ? 56 : E5.phase === 1 ? 46 : 52, d = distXZ(D.pos, P.pos);
+    if (st === "beg" || st === "vote") { if (d > keep + 1) { const to = new V3(P.pos.x - D.pos.x, 0, P.pos.z - D.pos.z).normalize(); goal = P.pos.clone().addScaledVector(to, -keep); speed = 4; } }
+    else if (d < keep) {
+      let bd = 1e9;
+      for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, c = new V3(P.pos.x + Math.sin(a) * keep, 0, P.pos.z + Math.cos(a) * keep);
+        if (Math.abs(c.x - CAGE.x) > CAGE.hw - 10 || Math.abs(c.z - CAGE.z) > CAGE.hd - 10) continue;
+        const dd = c.distanceTo(D.pos); if (dd < bd) { bd = dd; goal = c; } }
+      speed = 16;
+    } else if (d > keep + 26) { goal = P.pos.clone().add(new V3(D.pos.x - P.pos.x, 0, D.pos.z - P.pos.z).normalize().multiplyScalar(keep + 8)); speed = 4; }
+  }
+  if (goal) { const to = new V3(goal.x - D.pos.x, 0, goal.z - D.pos.z), dl = to.length(); D.moving = dl > 0.6; if (D.moving) D.pos.addScaledVector(to.normalize(), Math.min(dl, speed * dt)); }
+  else D.moving = false;
+  D.yaw = angleLerp(D.yaw, st === "enter" ? 0 : Math.atan2(P.pos.x - D.pos.x, P.pos.z - D.pos.z), dt * 2.4);
+  D.g.position.copy(D.pos); D.g.rotation.y = D.yaw; D.shadow.position.set(D.pos.x, 0.06, D.pos.z);
+  if (D.moving) D.walk += dt * 7; D.legs.forEach((l, i) => { l.rotation.x = D.moving ? Math.sin(D.walk + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4 : l.rotation.x * 0.9; });
+  // a cut head grows back if two others breathe on the stump; "nothing left to grow them back" once only one is left
+  const alive = D.heads.filter(h => h.alive);
+  if (E5.regrow) {
+    const r = E5.regrow, givers = alive.filter(h => h !== r.h); r.t += dt;
+    if (givers.length < 2) E5.regrow = null;
+    else {
+      E5.notes = r.t < 0.5 ? [["1 HEAD DOWN", "#d9dce1"]] : r.t < 1.6 ? [["1 HEAD BREATHES ON IT: NOTHING", "#d9dce1"]] : [["1 HEAD BREATHES ON IT: NOTHING", "#d9dce1"], ["2 HEADS: IT GROWS BACK", "#ff5f5f"]];
+      if (r.t >= 4.8) { r.h.alive = true; r.h.grow = 0; E5.regrow = null; SFX.growl(r.h.endPos || D.pos); dragonRegrown(); }
+    }
+  }
+  const fwd = new V3(Math.sin(D.yaw), 0, Math.cos(D.yaw)), right = new V3(fwd.z, 0, -fwd.x), striker = D.heads.find(h => h.strike > 0);
+  // anything shiny on the floor gets a head
+  for (const dc of decoys) if (dc.life > 0 && !dc.head && Math.abs(dc.pos.x - CAGE.x) < CAGE.hw && Math.abs(dc.pos.z - CAGE.z) < CAGE.hd && st === "fight") {
+    let best = null, bd = 1e9; for (const h of alive) if (!h.lure && !h.strike) { const d = h.pos.distanceTo(dc.pos); if (d < bd) { bd = d; best = h; } }
+    if (best) { best.lure = dc; dc.head = best; E5.lures++; if (E5.lures === 1) { playClip("ep5_16", "Grey. A spoon. It caught the light, and a head went after it. They chase what shines."); E5.notes = [["THEY CHASE WHAT SHINES", "#e8c04a"]]; } }
+  }
+  for (const h of D.heads) {
+    const B = dragonWorld(h.base);
+    if (!h.alive) { // the stump droops, still lit at the end
+      const end = B.clone().addScaledVector(fwd, 4.2).addScaledVector(right, h.side * 1.6); end.y -= 2.6; h.endPos = end;
+      drawNeck(h, B, end, 2); h.head.visible = false; h.stump.visible = true; h.stump.position.copy(end); h.beam.visible = false; continue;
+    }
+    h.stump.visible = false; h.head.visible = true;
+    if (h.grow < 1) h.grow = Math.min(1, h.grow + dt / 0.9);
+    if (h.lure && (h.lure.life <= 0 || !decoys.includes(h.lure))) { h.lure.head = null; h.lure = null; }
+    const restW = dragonWorld(h.rest).add(new V3(Math.sin(t * 0.9 + h.side * 2) * 1.6, Math.sin(t * 1.3 + h.side) * 1.2, 0));
+    let want = restW, look = me, fast = 3.2, jaw = 0.12, breathe = null;
+    const reg = E5.regrow && E5.regrow.h !== h ? E5.regrow : null, giverIdx = reg ? alive.filter(x => x !== reg.h).indexOf(h) : -1;
+    if ((st === "beg" || st === "vote") && h.col === "purple") { // its chin on the ground, right in front of him
+      const toD = new V3(D.pos.x - P.pos.x, 0, D.pos.z - P.pos.z).normalize(); want = P.pos.clone().addScaledVector(toD, 6.5); want.y = 1.5; look = new V3(P.pos.x, 1.2, P.pos.z); fast = 1.6; jaw = 0.05;
+    } else if (E5.hang && h.col !== "purple" && st === "fight") { // they chase what shines: one for each blue leg
+      want = new V3(P.pos.x, P.pos.y - 3.2, P.pos.z).addScaledVector(right, 4.4 * (h.side || 1)); look = new V3(P.pos.x, P.pos.y - 2, P.pos.z); fast = 4.5; jaw = 0.7;
+    } else if (h.lure) { // gone after something shiny
+      want = h.lure.pos.clone(); want.y += 1.8; look = h.lure.pos; fast = 6.5; jaw = 0.55;
+      if (h.pos.distanceTo(want) < 2.6) h.lure.life = Math.min(h.lure.life, 0.35);
+    } else if (reg && st === "fight" && (giverIdx === 0 || reg.t > 1.6)) { // breathing on the stump
+      const e = reg.h.endPos || B; want = e.clone().addScaledVector(right, (giverIdx === 0 ? -1 : 1) * 6); want.y += 6; look = e; fast = 3; jaw = 0.55; breathe = e;
+    } else if (h.strike > 0) { // phase 1: one head at a time comes for him
+      h.strike += dt;
+      const q = E5.phase === 1 ? 1 : 0.55, s = h.strike / q; // (phase 2: a quick slam or a low sweep, then straight back out of reach)
+      if (s < 0.7) { want = restW.clone().addScaledVector(fwd, -4); want.y += 4; fast = 3 / q; }
+      else if (s < 1.05) { if (!h.aim) { h.aim = me.clone(); if (E5.phase === 2) h.aim.y = 1.2; SFX.growl(h.pos); } want = h.aim.clone(); fast = 9 / q; jaw = 0.8; }
+      else if (s < 1.45) { want = h.aim.clone(); fast = 9 / q; jaw = 0.2; if (!h.bitP && h.pos.distanceTo(me) < 3.8) { h.bitP = true; hurt(1); } if (E5.phase === 2 && !h.slam) { h.slam = true; shakeT = Math.max(shakeT, .25); SFX.land(); } }
+      else if (s < 2.1) { want = restW; fast = 4 / q; }
+      else { h.strike = 0; h.aim = null; h.bitP = false; h.slam = false; h.cd = E5.phase === 1 ? rand(2.4, 4) : rand(3.5, 6); }
+    } else if (st === "fight" && !E5.regrow && !striker && !h.lure && !E5.hang && !E5.climb && (h.cd -= dt) <= 0 && B.distanceTo(me) < 60) h.strike = 0.001;
+    if (st === "fight" && !h.strike && !h.lure && !(E5.hang && h.col !== "purple")) { // everything else stays past forty feet
+      for (let pass = 0; pass < 2; pass++) {
+        const v = want.clone().sub(me), d = v.length();
+        if (d < 44) { if (d < 0.01) v.set(0, 1, 0); v.normalize(); if (v.y < 0.3) v.y = 0.3; v.normalize(); want = me.clone().addScaledVector(v, 44); }
+        want.y = clamp(want.y, 3, CAGE.h - 3); want.x = clamp(want.x, CAGE.x - CAGE.hw + 2, CAGE.x + CAGE.hw - 2); want.z = clamp(want.z, CAGE.z - CAGE.hd + 2, CAGE.z + CAGE.hd - 2);
+      }
+    }
+    const reach = want.clone().sub(B); if (reach.length() > 60) want = B.clone().addScaledVector(reach.normalize(), 60);
+    h.pos.lerp(want, 1 - Math.exp(-dt * fast));
+    drawNeck(h, B, h.pos, 7);
+    h.head.position.copy(h.pos); h.head.lookAt(look); h.head.scale.setScalar(1.15 * (0.3 + 0.7 * smooth(h.grow)));
+    h.jaw.rotation.x += (jaw + (breathe ? Math.sin(t * 18) * 0.06 : 0) - h.jaw.rotation.x) * Math.min(1, dt * 10);
+    h.beam.visible = !!breathe;
+    if (breathe) { const from = h.pos.clone().add(new V3(0, -0.8, 0)), d = breathe.clone().sub(from), len = d.length(); h.beam.position.copy(from).addScaledVector(d, 0.5); h.beam.quaternion.setFromUnitVectors(UP, d.normalize()); h.beam.scale.set(1, len, 1); }
+  }
+}
+function cageSwing() { // one swing, all the way around: forty feet
+  if (P.cd > 0 && !E5.hang) return;
+  const hanging = !!E5.hang;
+  P.cd = 0.45; P.spinCD = 1.1; P.spinAnim = 0.45; SFX.spin(true); ringFx(P.pos, 40, HEX.green); shakeT = .3;
+  if (hanging) { E5.hang = null; P.vy = 0; P.ground = false; } // he lets go of the roof as he swings
+  const D = DRAGON; if (!D || E5.stage !== "fight") return;
+  const me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z), alive = D.heads.filter(h => h.alive);
+  let hit = alive.filter(h => h.pos.distanceTo(me) < 41.5);
+  if (hit.length && hit.length >= alive.length) hit = hit.filter(h => h.col !== "purple"); // (the last head always pulls back: one is left to beg)
+  if (hit.length >= 2) E5.notes = [["2 HEADS \u00b7 1 SWING", "#e8c04a"]];
+  if (!hit.length) return;
+  if (hanging) playClip("ep5_22", "I let go. One swing. All the way around.");
+  for (const h of hit) { // the head drops to the floor and stays there
+    h.alive = false; h.strike = 0; h.aim = null; if (h.lure) { h.lure.head = null; h.lure = null; } SFX.kill(h.pos); ash(h.pos); shakeT = .55;
+    const sk = new THREE.Group(); sk.add(placed(DRAGON_SKULL.skull, BONE), placed(DRAGON_SKULL.skull, INKRIM, 1.05)); sk.scale.setScalar(1.15); sk.position.copy(h.pos); sk.quaternion.copy(h.head.quaternion); scene.add(sk);
+    debris.push({ obj: sk, vel: new V3(rand(-3, 3), 2, rand(-3, 3)), axis: new V3(rand(-1, 1), 0.3, rand(-1, 1)).normalize(), spin: 2.5, r: 0.9, flat: true, life: 60 });
+  }
+  const left = D.heads.filter(h => h.alive);
+  if (left.length === 1) return dragonBeaten();
+  if (!E5.regrow) E5.regrow = { h: hit[0], t: 0 };
+  if (!E5.fired.has("cut1")) {
+    E5.fired.add("cut1"); caption("ONE HEAD. *GONE.*", CSS.green, 2.4); playClip("ep5_09", "One head. Gone.");
+    later(1.9, () => playClip("ep5_10", "One head breathed on the stump. Nothing. Then a second joined in, and it grew back."));
+  } else caption("IT TAKES *TWO HEADS* TO GROW ONE BACK", CSS.grey, 2.6);
+}
+function dragonRegrown() { // "Does it always do that?" Eleven people, not a word. Then it won't let him near.
+  E5.notes = [["2 HEADS: IT GROWS BACK", "#ff5f5f"]]; later(2.5, () => { if (!E5.regrow && E5.stage === "fight") E5.notes = []; });
+  if (E5.fired.has("grown1")) return; E5.fired.add("grown1");
+  later(0.4, () => playClip("ep5_11", "Does it always do that?"));
+  later(2.6, () => playClip("ep5_12", "Eleven people, not a word. It takes two heads to grow one back, so I need two at once."));
+  later(5.4, () => { if (E5.stage === "fight") E5.notes = [["2 HEADS GROW 1 BACK", "#e9ebee"], ["I NEED 2 AT ONCE", "#e8c04a"]]; });
+  later(9, () => { if (E5.stage === "fight" && !E5.regrow) E5.notes = []; });
+  later(9.2, () => { playClip("ep5_13", "Then it stopped letting me get close."); E5.phase = 2; caption("IT STOPPED LETTING ME *GET CLOSE*", CSS.grey, 3); });
+  later(12.4, () => playClip("ep5_14", "A little help?"));
+  later(14.4, () => { playClip("ep5_15", "I had 22 grey sparks, and one blue."); E5.notes = [["3 SPARKS = 1 SUMMON", "#e9ebee"]]; toast(`22 grey sparks and one blue. ${PRESS} ${KEY.summon} to summon. They chase what shines.`, 6); });
+}
+function dragonBeaten() { // two heads on the floor, and nothing left to grow them back
+  E5.stage = "won"; E5.regrow = null; E5.hang = null; E5.climb = null;
+  later(E5.fired.has("let go") ? 4.2 : 0.6, () => { playClip("ep5_23", "Two heads on the floor, and nothing left to grow them back."); caption("NOTHING LEFT TO *GROW THEM BACK*", CSS.grey, 3); });
+  later(E5.fired.has("let go") ? 8.3 : 4.7, () => { playClip("ep5_24", "But no sparks. They only drop when the whole dragon dies."); E5.notes = [["NO SPARKS YET", "#e8c04a"], ["THEY DROP WHEN THE WHOLE DRAGON DIES", "#e8c04a"]]; });
+  later(E5.fired.has("let go") ? 12.6 : 9, () => { E5.stage = "beg"; playClip("ep5_25", "The last one knew it. It put its chin on the ground. It wasn't fighting anymore. It was begging. And the light in that throat is purple."); });
+  later(E5.fired.has("let go") ? 19.4 : 15.8, () => { E5.notes = [["ITS SPARK: PURPLE", CSS.purple]]; });
+  later(E5.fired.has("let go") ? 23.2 : 19.6, () => { E5.notes = [["ITS SPARK: PURPLE", CSS.purple], ["END HIM = ALL 3 SPARKS = 1 SUMMON", "#ff5f5f"]]; });
+  later(E5.fired.has("let go") ? 26.2 : 22.6, () => { E5.notes = [["SPARE HIM = 0 SPARKS", CSS.green], ["AND IT OWES ME ITS LIFE", CSS.green]]; });
+  later(E5.fired.has("let go") ? 22 : 18.4, () => playClip("ep5_26", "End him, and all three sparks drop. Enough for one summon. Spare him, and I get none of them, and a dragon that owes me its life."));
+  later(E5.fired.has("let go") ? 30.8 : 27.2, () => { playClip("ep5_27", "Which one is the test? Nobody moved. Do I spare him or end him? Comment A or B."); E5.stage = "vote"; });
+  later(E5.fired.has("let go") ? 36 : 32.4, voteCard5);
+}
+function startClimb() { // the greaves stick to anything: up its neck and across the roof
+  const D = DRAGON, h = D.heads.find(x => x.alive && x.col !== "purple") || D.heads.find(x => x.alive);
+  const B = dragonWorld(h.base), roof = new V3(P.pos.x + (B.x - P.pos.x) * 0.45, CAGE.h - 0.4, P.pos.z + (B.z - P.pos.z) * 0.45);
+  E5.climb = { t: 0, pts: [P.pos.clone(), B.clone().add(new V3(0, 1.5, 0)), h.pos.clone().add(new V3(0, 1, 0)), roof] };
+  if (!E5.fired.has("climb")) { E5.fired.add("climb"); playClip("ep5_20", "So I ran up its neck. And across the roof."); }
+  SFX.jump(); caption("UP ITS *NECK*", CSS.blue, 2);
+}
+function climbStep(dt) { // (called instead of walking while he's on its neck or hanging from the roof)
+  if (E5.climb) {
+    const c = E5.climb; c.t += dt / 3.2; const k = Math.min(1, c.t), seg = Math.min(2, Math.floor(k * 3)), f = k * 3 - seg;
+    P.pos.copy(c.pts[seg]).lerp(c.pts[seg + 1], f); P.vy = 0; P.moving = P.running = true;
+    const nx = c.pts[Math.min(3, seg + 1)]; P.yaw = Math.atan2(nx.x - P.pos.x, nx.z - P.pos.z) || P.yaw;
+    if (c.t >= 1) { E5.climb = null; E5.hang = { t: 0 }; }
+  } else if (E5.hang) {
+    const hg = E5.hang; hg.t += dt; P.vy = 0; P.pos.y = CAGE.h - 0.4; P.moving = P.running = false; P.hurtCD = Math.max(P.hurtCD, 0.3);
+    if (DRAGON) P.yaw = Math.atan2(DRAGON.pos.x - P.pos.x, DRAGON.pos.z - P.pos.z);
+    if (!hg.said) { hg.said = true; if (!E5.fired.has("legs")) { E5.fired.add("legs"); playClip("ep5_21", "They chase what shines. Two heads came from my legs. One from each side."); } }
+    if (hg.t > 2.6 && !hg.prompt) { hg.prompt = true; E5.fired.add("let go"); caption("LET GO. *ONE SWING.*", CSS.green, 3); toast(`${PRESS} ${KEY.spin}: let go and swing, all the way around.`, 4); }
+    if (hg.t > 10) { E5.hang = null; P.ground = false; P.hurtCD = 0; hurt(1); toast(`They got my legs and I fell. The greaves still stick: jump to go up again.`, 4); }
+  }
+}
+function cageDown() { // knocked out on the cage floor: nobody moved
+  E5.hang = null; E5.climb = null; P.pos.set(CAGE.x, 0, CAGE.z + 30); P.vy = 0; P.hp = P.max; P.hurtCD = 3; snapCamera();
+  caption("NOBODY *MOVED*", CSS.grey, 2.4); toast("I got up off the floor. Eleven people, not a word.", 4);
+}
+function startEp5() { // down the hole: the old man points the gold at him, and he wakes up in the cage
+  if (!E5.built) { buildCage(); DRAGON = makeDragon(); E5.built = true; }
+  clearKnives(); dq = null; $("dialog").hidden = true;
+  room = { kind: "cage", from: holeSpot.pos.clone(), t: 0 }; setQuest(7);
+  Object.assign(E5, { t: 0, fired: new Set(), stage: "wake", phase: 1, junk: 0, lures: 0, greaves: false, climb: null, hang: null, regrow: null, hud: false, lit: new Set(), notes: [], won: false });
+  S.sparks = { grey: 22, green: 0, blue: 1, purple: 0 }; S.junk = 0; // "I had 22 grey sparks, and one blue"
+  P.pos.set(CAGE.x, 0, CAGE.z + 30); P.vy = 0; P.yaw = 0; P.hp = P.max; camYaw = 0; camPitch = 0.2; snapCamera();
+  const D = DRAGON; D.pos.set(CAGE.x, 0, CAGE.z - CAGE.hd - 16); D.yaw = 0; D.heads.forEach(h => { h.alive = true; h.grow = 1; h.strike = 0; h.cd = 1.5 + (h.side + 1) * 1.4; h.lure = null; h.aim = null; h.pos.copy(dragonWorld(h.rest)); });
+  showDragon(false); world.cageGate.position.y = world.cageGate.userData.y0 === undefined ? (world.cageGate.userData.y0 = world.cageGate.position.y) : world.cageGate.userData.y0;
+  flash("rgba(255, 214, 96, .95)", .9); SFX.mood("room");
+  episode(5, "You voted A: trust him", CSS.green);
+}
+function updateEp5(dt, t) {
+  if (!room || room.kind !== "cage") return;
+  E5.t += dt; const T = E5.t, cue = (k, at, fn) => { if (T >= at && !E5.fired.has(k)) { E5.fired.add(k); fn(); } };
+  if (E5.stage === "wake") {
+    cue("w1", 0.6, () => { playClip("ep5_01", "You told me to trust him. I woke up in a cage with a three-headed dragon."); E5.notes = [["LAST NIGHT \u00b7 IN THE HOLE", "#e9ebee"]]; });
+    cue("w2", 6.1, () => { playClip("ep5_02", "I saw one for about a second. The old man pointed it at me, and I was asleep. Whatever he points it at falls asleep, one thing at a time."); flash("rgba(255, 214, 96, .8)", .7); caption("*GOLD*", CSS.gold, 2.4); E5.notes = [["THE GOLD: WHAT HE POINTS IT AT FALLS ASLEEP", "#e8c04a"]]; });
+    cue("w2b", 13.4, () => { E5.notes = [["THE GOLD: WHAT HE POINTS IT AT FALLS ASLEEP", "#e8c04a"], ["ONE THING AT A TIME", "#e9ebee"]]; });
+    cue("w2c", 16.6, () => { E5.notes = [["NOBODY OUTSIDE KNOWS IT EXISTS", "#e9ebee"]]; });
+    cue("w3", 16.8, () => playClip("ep5_03", "And he only uses it down here. Outside, nobody knows a gold exists."));
+    cue("w4n", 24.4, () => { E5.notes = [["10 PURPLES \u00b7 1 GOLD", CSS.purple]]; });
+    cue("w4m", 28.4, () => { E5.notes = [["THE OLD MAN", "#e8c04a"]]; });
+    cue("w4o", 32.8, () => { E5.notes = []; });
+    cue("w4", 21.7, () => playClip("ep5_04", "I woke up in a cage made of anchor chain. Ten purples and one gold, outside the bars, looking in. The governor has my parents. This old man is supposed to help me get them back."));
+    cue("w5", 33.1, () => playClip("ep5_05", "Hello? Is this the test?"));
+    cue("w6", 36.3, () => playClip("ep5_06", "Nobody said a word. Then the gate behind me opened."));
+    cue("w7", 38.8, () => { E5.stage = "enter"; showDragon(true); SFX.cell(); shakeT = .4; caption("THE GATE BEHIND ME *OPENED*", CSS.grey, 2.4); });
+  } else if (E5.stage === "enter") {
+    world.cageGate.position.y = Math.min(world.cageGate.userData.y0 + 18, world.cageGate.position.y + dt * 8);
+    cue("e1", 41, () => { playClip("ep5_07", "One dragon. Three heads. A light in each throat. Green, blue, purple. That light is the spark it drops when it dies."); E5.hud = true; E5.notes = [["ONE DRAGON · THREE HEADS", "#e9ebee"]]; SFX.growl(DRAGON.pos); });
+    cue("e2", 45.3, () => { E5.lit.add("green"); caption("*GREEN*", CSS.green, 1); });
+    cue("e3", 45.9, () => { E5.lit.add("blue"); caption("*BLUE*", CSS.blue, 1); });
+    cue("e4", 46.6, () => { E5.lit.add("purple"); caption("*PURPLE*", CSS.purple, 1.4); });
+    cue("e5", 50.6, () => { playClip("ep5_08", "My knife reaches 40 feet. One swing. All the way around."); E5.stage = "fight"; E5.notes = [["MY REACH: 40 FEET", "#9fd0ff"]]; later(4.5, () => { if (E5.stage === "fight" && !E5.regrow && E5.notes[0] && E5.notes[0][0] === "MY REACH: 40 FEET") E5.notes = []; }); SFX.mood("danger"); caption("40 FEET. ONE SWING, *ALL THE WAY AROUND*", CSS.green, 3); });
+  }
+  updateDragon(dt, t);
+}
+function leaveCage() { // up the ladder, out by the lighthouse
+  if (DRAGON) showDragon(false); E5.hang = E5.climb = null; E5.hud = false; E5.notes = [];
+  room = null; P.pos.set(LIGHTHOUSE.x + 6, 0, LIGHTHOUSE.z + 8); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); SFX.mood("calm");
+  setQuest(8); endCard();
+}
+function cageHint() {
+  if (E5.stage === "wake" || E5.stage === "enter") return "Ten purples and one gold, outside the bars, looking in. Nobody says a word.";
+  if (E5.stage === "won") return "Two heads on the floor, and nothing left to grow them back.";
+  if (E5.stage === "beg" || E5.stage === "vote") return "It put its chin on the ground. It wasn't fighting anymore. It was begging.";
+  if (E5.hang) return `Let go and swing, all the way around. ${PRESS} ${KEY.spin}.`;
+  if (E5.greaves) return `${TOUCH ? "Tap Jump" : "Press Space"}: the greaves stick to anything. Run up its neck.`;
+  if (E5.phase === 2) return S.junk > 0 ? `They chase what shines. ${PRESS} ${KEY.junk} to throw junk, and swing (${KEY.spin}) when two heads come close.` : `It won't let you near. ${PRESS} ${KEY.summon} to summon. They chase what shines.`;
+  return `It takes two heads to grow one back, so you need two at once. Swing (${KEY.spin}) when a head comes for you: forty feet, all the way around.`;
+}
+function voteCard5() { // what would you do? A or B
+  if (E5.stage === "done") return;
+  menuOpen = true; menuKind = "vote5";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do I spare him or end him?</h2>
+    <div class="pausebtns"><button class="btn" data-vote5="a">A: Spare him. 0 sparks. It owes me.</button>
+    <button class="btn" data-vote5="b">B: End him. All 3 sparks. 1 summon.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said A.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E5.voteT); E5.voteT = setTimeout(() => castVote5("a"), 14000);
+}
+function castVote5(v) {
+  clearTimeout(E5.voteT); if (menuKind === "vote5") closeMenu();
+  if (E5.stage === "done") return;
+  if (v === "b") toast("The comments said A: spare him.", 3);
+  E5.stage = "done"; later(1.4, leaveCage); // (episode 6 picks up here)
+}
+function ep5Greaves() { // "Blue. Greaves. They stick to anything."
+  playClip("ep5_19", "Blue. Greaves. They stick to anything. Two blues in 15 tries. The governor's son, Sterling, needed a thousand for one.");
+  E5.notes = [["2 BLUES IN 15 TRIES", CSS.blue]]; later(3.6, () => { if (E5.stage === "fight") E5.notes = [["2 BLUES IN 15 TRIES", CSS.blue], ["STERLING, THE GOVERNOR'S SON: 1 BLUE IN 1,000", "#e9ebee"]]; });
+  later(9.8, () => { if (E5.stage === "fight" && !E5.hang) E5.notes = []; });
+  later(2.4, () => toast(`${TOUCH ? "Tap Jump" : "Press Space"}: they stick to anything. Run up its neck.`, 6));
+}
 function titleScreen() {
   const saved = load();
   $("boot").innerHTML = `<h1>Geoffrey <span>The Traveler</span></h1>
@@ -3581,7 +3963,7 @@ function endCard() {
   screenOpen = true; $("cap").style.opacity = 0; capTimer = 0; $("toast").hidden = true; toastTimer = 0; SFX.end();
   $("boot").innerHTML = `<h1>To be <span>continued</span></h1>
     <p class="lines">A purple is one in a hundred thousand. I was looking at ten. Nobody alive has ever seen a gold. Ten purples and a gold. And my parents are still in a cell.</p>
-    <p>Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon.</p>
+    <p>${S.quest >= 8 ? "Do I spare him or end him? The comments said spare him. Next: he's mine. Cleo, the sea gate, and two hundred eels." : "Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon."}</p>
     <p>${S.summons} summons, ${S.kills} monsters, ${S.items.filter(n => GEAR[n]).length} pieces of gear.</p>
     <div class="row"><button class="btn" id="keep">Keep exploring</button><button class="btn alt" id="again">Play again</button><a class="btn alt" href="https://www.instagram.com/rarityadventures/" target="_blank" rel="noopener">Watch the show</a></div>`;
   $("screen").hidden = false;
@@ -3639,6 +4021,10 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     wanted: () => !!S.wanted, wallR: () => WALL_R, prisonH: () => PRISON.h, birdsResting: () => crows.birds.filter(b => b.perch && b.air < 0.05).length,
     barks: () => barkCount, event: r => startEvent(r), evPhase: () => ev ? ev.phase : "none", evCount: () => evCount, spiders: () => enemies.filter(e => e.kind === "spider" && e.alive).length,
     prologue: () => ({ on: PRO.on, t: +PRO.t.toFixed(1), phase: PRO.on ? proPhase() : "done" }), skipPrologue: () => finishPrologue(true),
+    ep5: () => ({ lures: E5.lures, stage: E5.stage, phase: E5.phase, heads: DRAGON ? DRAGON.heads.map(h => h.alive) : [], junk: E5.junk, greaves: E5.greaves, climb: !!E5.climb, hang: !!E5.hang, regrow: !!E5.regrow, room: room && room.kind, notes: E5.notes.map(n => n[0]), hud: !$("heads").hidden }),
+    headPos: () => DRAGON ? DRAGON.heads.map(h => ({ col: h.col, x: +h.pos.x.toFixed(1), y: +h.pos.y.toFixed(1), z: +h.pos.z.toFixed(1), alive: h.alive })) : [],
+    dragonPos: () => DRAGON ? { x: DRAGON.pos.x, z: DRAGON.pos.z } : null,
+    toCage: () => { S.quest = 6; closeMenu(); timers.length = 0; startEp5(); },
     ep2open: () => ({ on: E2.on, t: +E2.t.toFixed(1), count: +E2.count.toFixed(1), hidden: E2.hidden, out: E2.out, knife: S.knife, collar: G.collar.visible, report: $("report").classList.contains("on"), guards: E2.guards ? E2.guards.filter(e => e.g.visible).length : 0, sword: sterlingSword.visible }),
     ep1: () => ({ stage: S.ep1, knife: S.knife, dur: S.dur, beam: world.eventBeam.visible, boss: !!(E1.boss && E1.boss.alive), turn: E1.turn, pin: !!E1.pin, collar: G.collar.visible, ash: !!(world.ashHeap && world.ashHeap.visible), bossHp: E1.boss ? E1.boss.hp : null }),
     pickups: () => sparks.map(k => ({ x: k.m.position.x, z: k.m.position.z, rank: k.rank })),
