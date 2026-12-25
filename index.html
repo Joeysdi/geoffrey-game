@@ -70,6 +70,11 @@
   .boss b { font: 700 16px/1 var(--display); letter-spacing: 3px; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .5); }
   .boss .bar { height: 8px; margin-top: 7px; border-radius: 2px; background: rgba(255, 255, 255, .22); overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
   .boss .bar i { display: block; height: 100%; background: #f2f3f5; transition: width .2s; }
+  .knifebar { position: absolute; right: 16px; top: calc(98px + var(--top)); width: min(180px, 40vw); text-align: right; pointer-events: none; z-index: 2; }
+  .knifebar b { font: 700 11px/1 var(--display); letter-spacing: 2px; color: #fff; text-shadow: 0 1px 3px #000; }
+  .knifebar .bar { height: 7px; margin-top: 5px; border-radius: 2px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+  .knifebar .bar i { display: block; height: 100%; background: #f2f3f5; }
+  .knifebar span { display: block; margin-top: 6px; font: 700 13px/1 var(--display); letter-spacing: 2px; color: #ffb4b4; text-shadow: 0 1px 3px #000; }
   .count { position: absolute; left: 50%; top: calc(14px + var(--top)); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px;
            pointer-events: none; z-index: 2; color: #fff; text-shadow: 0 2px 0 #0b0d10, 0 0 10px rgba(0, 0, 0, .6); }
   .count i { font: 600 11px/1 var(--display); font-style: normal; letter-spacing: 3px; }
@@ -150,6 +155,17 @@
                 paint-order: stroke fill; -webkit-text-stroke: 7px #15172a; text-wrap: balance; transition: opacity .35s; }
   .intro .say b { color: #fff; } .intro .say i { font-style: normal; color: var(--c, #fff); }
   .intro .skip { position: absolute; right: 16px; bottom: calc(16px + var(--bottom)); }
+  #mute { z-index: 10; } /* the sound switch stays reachable on every screen, even over the story cards */
+  .report { position: absolute; left: 50%; top: calc(18% + var(--top)); width: min(290px, 76vw); transform: translateX(-50%) rotate(-3deg); background: #f1efe6; color: #1b1c1f;
+            padding: 14px 18px 16px; z-index: 6; pointer-events: none; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); text-align: center; opacity: 0; transition: opacity .35s; }
+  .report.on { opacity: 1; }
+  .report small { display: block; font: 700 10px/1 var(--display); letter-spacing: 3px; color: #5d6066; padding-bottom: 7px; border-bottom: 1px solid #c4c1b5; }
+  .report b { display: block; font: 700 21px/1.2 var(--display); letter-spacing: 1px; margin: 9px 0 8px; }
+  .report i { display: block; text-align: left; font: 700 9px/1 var(--display); letter-spacing: 2px; color: #74777d; font-style: normal; }
+  .report em { display: block; text-align: left; font: italic 700 30px/1.15 Georgia, "Times New Roman", serif; padding: 2px 0 5px; border-bottom: 1px solid #c4c1b5; }
+  .report span { position: absolute; right: 12px; bottom: 10px; transform: rotate(-9deg); border: 2px solid #2e9a4e; color: #2e9a4e; font: 800 12px/1 var(--display);
+                 letter-spacing: 2px; padding: 4px 8px; opacity: 0; transition: opacity .15s .9s; }
+  .report.on span { opacity: 1; }
   #proSkip { position: absolute; right: 16px; top: calc(14px + var(--top)); z-index: 5; }
   .intro .tap { position: absolute; left: 0; right: 0; bottom: calc(28px + var(--bottom)); font: 600 12px/1 var(--display); letter-spacing: 3px; text-transform: uppercase; color: #a993c9; }
   .controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 13px; color: var(--muted); margin: 0; }
@@ -214,6 +230,8 @@
   </div>
   <div class="card" id="card"><b id="cardT"></b><i id="cardS"></i></div>
   <div class="boss" id="boss" hidden><b id="bossName">Deadwood</b><div class="bar"><i id="bossBar"></i></div></div>
+  <div class="knifebar" id="knifeBar" hidden><b>HALF A KNIFE</b><div class="bar"><i id="durBar"></i></div><span id="durNum"></span></div>
+  <div class="report" id="report" aria-hidden="true"><small>PATROL REPORT</small><b>ONE DEADWOOD</b><i>KILLED BY</i><em>Sterling</em><span>WITNESSED</span></div>
   <div class="meter" id="air" hidden><span id="airlabel">AIR</span><div class="bar"><i id="airbar"></i></div><span id="airnum"></span></div>
   <div class="count" id="count" hidden><i>SECONDS</i><b id="countnum"></b></div>
   <div class="ep" id="ep"><b id="epT"></b><i id="epS"></i><em id="epV"></em></div>
@@ -600,11 +618,14 @@ const VOICE = (() => {
     },
     note(text) { last = text; said++; }, // a line the show's own narration is playing
     stop() { try { if (syn) syn.cancel(); } catch (e) {} },
-    on: () => on, set(v) { on = v; try { localStorage.setItem("geoffrey-narrator", v ? "1" : "0"); } catch (e) {} if (!v) this.stop(); },
+    on: () => on, set(v) { on = v; try { localStorage.setItem("geoffrey-narrator", v ? "1" : "0"); } catch (e) {} if (!v) this.stop(); syncClips(); },
     said: () => said, last: () => last,
   };
 })();
-document.addEventListener("visibilitychange", () => { SFX.pause(document.hidden); if (document.hidden) VOICE.stop(); });
+const CLIPS = new Set(); // every narration clip that's playing, so the sound switch reaches them too
+function clipAudio(src) { const a = new Audio(src); a.muted = SFX.muted() || !VOICE.on(); CLIPS.add(a); a.addEventListener("ended", () => CLIPS.delete(a)); return a; }
+function syncClips() { const m = SFX.muted() || !VOICE.on(); for (const a of CLIPS) a.muted = m; }
+document.addEventListener("visibilitychange", () => { SFX.pause(document.hidden); if (document.hidden) VOICE.stop(); for (const a of CLIPS) { try { if (document.hidden) a.pause(); else if (!a.ended) a.play().catch(() => {}); } catch (e) {} } });
 
 // A stick figure drawn the way the show draws people: a round black head (about a fifth of their height) with big white
 // eyes, a tall thin body, and limbs made of rounded rods in two pieces each (so knees and elbows bend), every piece with a
@@ -1384,7 +1405,7 @@ function dressHouse(i) { world.houseCrates.visible = i % 2 === 1; world.houseBed
 })();
 
 // ---------------- the game state ----------------
-const fresh = () => ({ quest: 0, sparks: { grey: 0, green: 0, blue: 0, purple: 0 }, items: [], junk: 0, daylight: 1, sundown: 240,
+const fresh = () => ({ quest: 0, ep1: "", knife: "green", dur: 6, collar: true, hid: false, sparks: { grey: 0, green: 0, blue: 0, purple: 0 }, items: [], junk: 0, daylight: 1, sundown: 240,
   reach: 4.5, sinkDead: [], crossed: false, summons: 0, kills: 0, thingKills: 0, visited: false, rescued: false,
   saidRoad: false, saidBridge: false, said41: false, saidSundown: false, saidScarf: false, saidBelly: 0, saidElite: false });
 let S = fresh();
@@ -1403,6 +1424,7 @@ player.rotation.order = "YXZ"; // so leaning into a run tips him forward, whiche
 const pShadow = blob(0.7);
 // the knife: a long green crystal, or (in town) wrapped up in cloth like a stick
 const WRAP = canvasTex(16, 64, (x, w, h) => { x.fillStyle = "#cdbf9f"; x.fillRect(0, 0, w, h); x.strokeStyle = "#9c8f73"; x.lineWidth = 3; for (let y = -16; y < h + 16; y += 10) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y + 8); x.stroke(); } });
+const knifeHalf = lam(0x9aa0a8); // half a knife: grey, broken short
 const knifeLit = basic(HEX.green), knifeWrapped = new THREE.MeshLambertMaterial({ map: WRAP });
 const bladeG = new THREE.CylinderGeometry(0.02, 0.11, 1.35, 4); bladeG.rotateX(Math.PI);
 const heldKnife = new THREE.Mesh(bladeG, knifeLit);
@@ -1422,12 +1444,18 @@ const G = {};
   G.greaveR = G.greaveL.clone(); u.shinR.add(G.greaveR);
   G.helm = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), basic(HEX.blue)); G.helm.position.y = 2.32; u.headInner.add(G.helm);
   G.scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.34, 8), lam(0x8c96a3)); G.scarf.position.y = -0.24; u.foreR.add(G.scarf);
+  // "Green. A collar." (episode 1's second summon): a glowing green ring round his neck, a short chain hanging down the front
+  G.collar = new THREE.Group(); const cm = basic(HEX.green);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 20), cm); ring.rotation.x = Math.PI / 2; G.collar.add(ring);
+  for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.016, 4, 10), cm); l.position.set(0, -0.09 - i * 0.085, 0.2); l.rotation.y = i % 2 ? Math.PI / 2 : 0; G.collar.add(l); }
+  const cg = glow(HEX.green, 1.1); cg.position.z = 0.12; G.collar.add(cg); G.collar.position.y = 2.42; G.collar.visible = false; u.body.add(G.collar);
 })();
 function showGear() {
   G.bootL.visible = G.bootR.visible = G.toeL.visible = G.toeR.visible = has("Green boots");
   G.chest.visible = has("Green breastplate");
   G.greaveL.visible = G.greaveR.visible = has("Blue greaves");
   G.helm.visible = has("Blue helm");
+  G.collar.visible = !!S.collar && !S.hid; // (buried in the ash with the knife for a minute, in episode 2)
 }
 const P = { pos: new V3(HOME_SPOT.x, 0, HOME_SPOT.z), vy: 0, yaw: 0, hp: 5, max: 5, ground: true, knives: [], cd: 0, spinCD: 0,
   cloak: 0, cloakCD: 0, hurtCD: 0, calm: 0, moving: false, roping: null, swing: 0, spinAnim: 0, safeT: 0 };
@@ -1626,7 +1654,7 @@ function startEvent(force) {
 function endEvent() { if (ev) ev.who.event = false; world.eventBeam.visible = false; ev = null; evT = rand(45, 90); EVENT_GUARDS.forEach(e => { e.g.visible = e.shadow.visible = false; }); }
 function updateEvent(dt, t) {
   evT -= dt;
-  if (!ev) { if (evT <= 0) { if (room || dq || PRO.on || !inTown(P.pos) || !startEvent()) evT = 6; } return; }
+  if (!ev) { if (evT <= 0) { if (room || dq || PRO.on || (S.ep1 && S.ep1 !== "done") || !inTown(P.pos) || !startEvent()) evT = 6; } return; }
   ev.t += dt; const w = ev.who, u = w.g.userData;
   if (ev.phase === "summon") {
     u.armL.rotation.x = u.armR.rotation.x = -2.7; u.foreL.rotation.x = u.foreR.rotation.x = -0.1; // arms up, like the prisoners' summons in episode 2
@@ -2007,7 +2035,7 @@ function talkHole() {
 // ---------------- the knife ----------------
 const flyG = new THREE.CylinderGeometry(0.02, 0.12, 1.5, 4); flyG.rotateX(Math.PI / 2); // the crystal, point first
 function attack() {
-  if (busy() || P.roping || P.cd > 0 || PRO.on) return;
+  if (busy() || P.roping || P.cd > 0 || PRO.on || S.knife === "none" || E1.pin) return;
   if (room) return roomSwing();
   if (S.reach < 40) return slash();
   throwKnife();
@@ -2085,16 +2113,23 @@ function nearestMonster(pos, r) { let best = null, bd = r; for (const e of enemi
 const behindWall = (a, b) => (Math.hypot(a.x, a.z) < WALL_R) !== (Math.hypot(b.x, b.z) < WALL_R); // the town wall stands between them
 function hitEnemy(e, n, dir) {
   n = power(n); e.sleepT = 0;
+  if (S.knife === "half" && e.kind === "deadwood") { // half a knife against a deadwood: "Not even a scratch." It only wears the knife down
+    S.dur = Math.max(2, S.dur - 1); E1.hits++; e.hitT = 0.15; e.awake = true; SFX.hit(e.pos); shakeT = 0.12;
+    if (E1.hits === 1) { E1.said16 = true; playClip(16, "Not even a scratch. If an item breaks, it's gone for good."); caption("NOT EVEN A *SCRATCH*", CSS.grey, 2.6); }
+    if (e === E1.boss && E1.hits >= 3) pinPlayer();
+    return;
+  }
   e.hp -= n; e.hitT = 0.15; e.awake = true; if (dir) e.vel.copy(dir).multiplyScalar(e.K.push);
   if (e.hp > 0) {
     SFX.hit(e.pos);
     if (e.kind === "thing" && !e.saidUp) { e.saidUp = true; toast("The third one had watched the first two die. Forty feet of knife. It got inside all forty. It got up. So did I."); }
     return;
   }
-  e.alive = false; e.deadT = 0; S.kills++; SFX.kill(e.pos);
+  e.alive = false; e.deadT = 0; S.kills++; SFX.kill(e.pos); if (e === E1.boss) later(0.8, ep1BossDown);
   topple(e.g, dir || new V3(1, 0, 0), e.kind === "deadwood" || e.kind === "tree" ? 1.45 : 1.57);
   if (e.legs) e.legs.forEach(l => { l.rotation.x = rand(-0.5, 0.5); l.rotation.z = rand(-0.4, 0.4); }); // legs go every which way
-  dropSpark(e.pos, e.drop || "grey");
+  if (S.ep1 === "hunt" && e.kind === "hare" && ++E1.hareKills <= 2) caption(E1.hareKills === 1 ? "FIRST KILL. *NOTHING.*" : "SECOND KILL. *NOTHING.*", CSS.grey, 2.2); // (episode 1: it took four days)
+  else dropSpark(e.pos, e.drop || "grey");
   if (e.belly) e.belly.visible = false;
   if (e.elite && S.saidBelly < 2) { S.saidBelly++; caption(`THE LIGHT IN ITS BELLY WAS *${RNAME[e.drop]}*`, CSS[e.drop]); }
   if (e.kind === "deadwood" || e.kind === "tree") ash(e.pos);
@@ -2183,7 +2218,7 @@ function sees(g) {
   return d < 3 || new V3(Math.sin(g.yaw), 0, Math.cos(g.yaw)).angleTo(to) < 0.61;
 }
 function witness(kind) {
-  if (room || P.cloak > 0 || (kind === "knife" && has("Dad's scarf") && inTown(P.pos))) return false;
+  if (room || P.cloak > 0 || (kind === "knife" && (S.knife === "half" || (has("Dad's scarf") && inTown(P.pos))))) return false; // a grey half knife: nobody cares
   let seen = false;
   for (const g of guards) if (sees(g)) { g.state = "chase"; g.chase = Math.max(g.chase, 10); g.mark.visible = true; seen = true; }
   if (seen) { SFX.alarm(); caption("*SEEN*", CSS.gold); toast(kind === "summon" ? "A color only counts if an official watched you summon it. The governor owns every color. Run!" : "Somebody was looking. Run, or they'll lock you up and you'll summon for them."); }
@@ -2417,6 +2452,7 @@ function openSummon() {
   if (room && (room.kind === "visit" || room.kind === "pit")) return;
   if (room && room.kind === "mother" && room.summoned) return toast("No time for another one.");
   if (total() < 3) return toast("Three sparks make one summon. Hunt for more sparks.");
+  if (S.ep1 === "grad" || S.ep1 === "hunt") return toast("Mom said: when you get three, come home first. She wants to watch.");
   menuOpen = true; menuKind = "summon"; slots = []; drawMenu();
 }
 function closeMenu() { menuOpen = false; menuKind = ""; $("menu").hidden = true; $("menu").innerHTML = ""; $("menu").classList.remove("thin"); document.body.classList.remove("summoning"); }
@@ -2448,6 +2484,7 @@ $("menu").addEventListener("click", e => {
   else if ("narrator" in t.dataset) { VOICE.set(!VOICE.on()); openPause(true); }
   else if ("restart" in t.dataset) askRestart();
   else if ("restartYes" in t.dataset) restartGame();
+  else if (t.dataset.vote) castVote(t.dataset.vote);
 });
 function doSummon() {
   if (slots.length !== 3) return;
@@ -2463,7 +2500,13 @@ function doSummon() {
   const witnessed = rank !== "grey" && witness("summon"); // a grey in front of the guards: nobody cares
   if (witnessed) goWanted();
   let name, what;
-  if (rank === "grey") {
+  if (S.ep1 === "boss" || S.ep1 === "pinned") { // under its jaws with three greys: Mom's promise, or this. Green. The other half.
+    rank = "green"; name = "The other half"; what = "Of my knife. It fit. Now it was whole.";
+    S.knife = "green"; S.reach = 4.5; later(0.1, ep1Whole);
+  } else if (S.ep1 === "ash") { // "So, I tried again." Green again: a collar.
+    rank = "green"; name = "A collar"; what = "Green again. One in twenty, twice in a row.";
+    S.collar = true; showGear(); later(0.6, ep1Twice);
+  } else if (rank === "grey") {
     name = sink && room.first && room.rolls === 1 ? "A fork" : pick(JUNK); S.junk++;
     if (sink) { room.air += 20; room.max = Math.max(room.max, room.air); what = "Worth nothing. So I stabbed the roof with it. Twenty more seconds of air."; }
     else what = `Worth nothing. But they chase what shines. ${PRESS} ${KEY.junk} to throw it.`;
@@ -2549,6 +2592,7 @@ function hurt(n) {
     const lost = Math.floor(total() / 3); spend(lost); P.hp = P.max; P.hurtCD = 3; P.safeT = 4; SFX.down();
     const s = respawnSpot(); P.pos.set(s.x, 0, s.z); P.vy = 0; snapCamera();
     if (S.wanted) { S.wanted = false; for (const g of guards) { g.state = "patrol"; g.chase = 0; g.mark.visible = false; } } // dying ends it
+    if (S.ep1 === "boss" || S.ep1 === "pinned") ep1Reset(); // the deadwood goes back into the woods; come back out with three sparks
     caption("YOU *DIED*", CSS.blue); toast(lost ? `I woke up back near town. I'd dropped ${lost} sparks.` : "I woke up back near town.");
   }
 }
@@ -2565,6 +2609,7 @@ addEventListener("keydown", e => {
   if (dq && !e.repeat && k === "enter") { advance(); return; } // Enter skips a line; everything else keeps playing
   if (menuOpen) {
     if (e.repeat) return;
+    if (menuKind === "vote") { if (k === "a" || k === "1") castVote("a"); else if (k === "b" || k === "2" || k === "enter") castVote("b"); return; }
     if (menuKind === "pause") { if (k === "escape" || k === "p") closeMenu(); else if (k === "enter" || k === " ") { const b = document.activeElement && document.activeElement.closest && document.activeElement.closest("#menu button") || $("menu").querySelector("button"); if (b) b.click(); } return; }
     if ($("menu").querySelector(".reveal")) { const cont = $("menu").querySelector(".reveal [data-close]"); if (cont && ["enter", " ", "e", "escape", "b"].includes(k)) cont.click(); return; }
     if (k === "escape" || k === "b") closeMenu();
@@ -2581,7 +2626,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => keys.delete(keyOf(e)));
 addEventListener("blur", () => keys.clear());
-function jump() { if (busy() || P.roping || !P.ground) return; P.vy = has("Blue greaves") ? 11.5 : 7.4; P.ground = false; SFX.jump(); }
+function jump() { if (busy() || P.roping || !P.ground || E1.pin) return; P.vy = has("Blue greaves") ? 11.5 : 7.4; P.ground = false; SFX.jump(); }
 const canvas = $("c");
 let drag = null;
 canvas.addEventListener("pointerdown", e => { if (e.pointerType === "touch") return; drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button }; canvas.setPointerCapture(e.pointerId); });
@@ -2635,7 +2680,7 @@ const tap = (id, fn) => { const b = $(id); b.addEventListener("touchstart", e =>
 tap("tbKnife", attack); tap("tbSpin", spin); tap("tbJump", jump); tap("tbSummon", openSummon); tap("tbTalk", interact); tap("tbJunk", throwJunk); tap("tbCloak", cloak); tap("tbGold", goldSleep);
 const SPEAKER = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/>${on ? '<path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>' : '<path d="m16 9 5 6"/><path d="m21 9-5 6"/>'}</svg>`;
 function drawMute() { const on = !SFX.muted(); $("mute").innerHTML = SPEAKER(on); $("mute").classList.toggle("off", !on); $("mute").setAttribute("aria-label", on ? "Turn sound off" : "Turn sound on"); }
-function toggleMute() { SFX.init(); SFX.setMuted(!SFX.muted()); drawMute(); if (SFX.muted()) VOICE.stop(); }
+function toggleMute() { SFX.init(); SFX.setMuted(!SFX.muted()); drawMute(); if (SFX.muted()) VOICE.stop(); syncClips(); }
 tap("mute", toggleMute);
 // the menu: resume, sound, and start over from the very beginning
 function openPause(redraw) {
@@ -2675,7 +2720,7 @@ function updatePlayer(dt, t) {
     if (r.t >= 1) { P.roping = null; if (P.pos.z < RIVER_Z && !S.crossed) { S.crossed = true; save(); } }
   } else {
     let ix = 0, iz = 0;
-    if (!busy()) {
+    if (!busy() && !E1.pin) { // (pinned under the deadwood's jaws: nowhere to go)
       if (keys.has("w") || keys.has("arrowup")) iz += 1; if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
       if (keys.has("d")) ix += 1; if (keys.has("a")) ix -= 1;
       if (keys.has("arrowleft")) camYaw += 1.9 * dt; if (keys.has("arrowright")) camYaw -= 1.9 * dt;
@@ -2725,11 +2770,16 @@ function updatePlayer(dt, t) {
   }
   if (P.swing > 0) { player.userData.armBusy = true; player.userData.armR.rotation.x = -2.2 + (1 - P.swing / 0.25) * 2.6; }
   else if (!P.knives.length && player.userData.armBusy) player.userData.armBusy = false;
+  if (E1.pin) { // pinned on his back under its jaws, half a knife held up against its teeth
+    const u = player.userData; player.rotation.x = -1.38; player.position.y = P.pos.y + 0.32;
+    u.armR.rotation.x = u.armL.rotation.x = -1.5 + Math.sin(t * 30) * 0.03; u.foreR.rotation.x = u.foreL.rotation.x = -0.55;
+    u.legL.rotation.x = -0.55; u.shinL.rotation.x = 1.0; u.legR.rotation.x = -0.12; u.shinR.rotation.x = 0.25;
+  }
   pShadow.position.set(P.pos.x, groundAt(P.pos.x, P.pos.z) + 0.05, P.pos.z);
   const wrapped = (!room && inTown(P.pos)) || (room && room.kind === "house"), hidden = room && room.kind === "visit"; // wrapped like a stick in town and indoors
-  heldKnife.material = knifeGuard.material = wrapped ? knifeWrapped : knifeLit;
-  heldKnife.visible = !hidden && !P.knives.length && !PRO.on; // the kid has no knife yet
-  heldGlow.visible = !wrapped && heldKnife.visible;
+  heldKnife.material = knifeGuard.material = S.knife === "half" ? knifeHalf : wrapped ? knifeWrapped : knifeLit; heldKnife.scale.y = S.knife === "half" ? 0.55 : 1;
+  heldKnife.visible = !hidden && !P.knives.length && !PRO.on && S.knife !== "none"; // the kid has no knife yet, nor does Geoffrey before his summon
+  heldGlow.visible = !wrapped && heldKnife.visible && S.knife !== "half";
   G.scarf.visible = has("Dad's scarf") && wrapped;
   world.ropeHang.visible = has("Green rope");
   const dark = room ? 1 : 1 - S.daylight;
@@ -2750,7 +2800,7 @@ function updateEnemy(e, dt, t) {
     return;
   }
   if (e.sleepT > 0) { e.sleepT -= dt; e.g.position.copy(e.pos); e.shadow.position.set(e.pos.x, e.pos.y + .05, e.pos.z); return; }
-  const dP = distXZ(e.pos, P.pos), seen = P.cloak <= 0 && !P.roping && !scene2; // forty lanterns: nothing comes near while they take Mom
+  const dP = distXZ(e.pos, P.pos), seen = P.cloak <= 0 && !P.roping && !scene2 && !E2.on && !(E1.pin && e !== E1.boss); // forty lanterns: nothing comes near while they take Mom
   const decoy = e.kind !== "deadwood" && e.kind !== "hare" && e.kind !== "tree" ? decoys.find(d => distXZ(d.pos, e.pos) < 32) : null;
   const fromHome = distXZ(e.pos, e.home), aggro = e.huntR || K.aggro, leash = e.leashR || K.leash;
   let target = null, speed = K.speed, chasing = false;
@@ -2779,7 +2829,7 @@ function updateEnemy(e, dt, t) {
   if (target) {
     const to = new V3(target.x - e.pos.x, 0, target.z - e.pos.z), d = to.length();
     if (d > 0.3) { to.normalize(); e.yaw = angleLerp(e.yaw, Math.atan2(to.x, to.z), dt * 8); if (!(chasing && d < K.hit * 0.75)) { e.pos.addScaledVector(to, speed * dt); moving = true; } }
-    if (chasing && d < K.hit && e.cd <= 0) { e.cd = K.cd; e.atk = 0.35; hurt(K.dmg); }
+    if (chasing && d < K.hit && e.cd <= 0) { e.cd = K.cd; e.atk = 0.35; if (e === E1.boss && S.ep1 === "boss") { if (E1.shoves++ < 1 && E1.hits < 2) shoveP(e); else pinPlayer(); } else hurt(K.dmg); } // (episode 1: it throws him, then pins him)
     if (decoy && d < 1.3) decoy.life = Math.min(decoy.life, .5);
   }
   e.cd -= dt; e.atk -= dt;
@@ -2964,7 +3014,7 @@ function updatePeople(dt, t) {
     if (th.g) th.g.visible = th.shadow.visible = shown && distXZ(th.pos, camera.position) < 85;
     if (!shown || room) continue;
     const d = distXZ(th.pos, P.pos);
-    if (d < th.range && d < nd && !(th === mom && mom.mode === "scene")) { nd = d; near = th; }
+    if (d < th.range && d < nd && !(th === mom && mom.mode === "scene") && !E1.pin && !(E2.on && th !== ashPlace)) { nd = d; near = th; } // (no chats mid-scene)
     const turns = th.face && th.g && d < 10 && !(th === mom && mom.mode === "scene");
     if (turns) th.g.rotation.y = angleLerp(th.g.rotation.y, Math.atan2(P.pos.x - th.pos.x, P.pos.z - th.pos.z), dt * 4);
     if (th.g && !(th === mom && mom.mode === "scene")) walkAnim(th.g, t, false, false, dt);
@@ -2996,9 +3046,9 @@ function tick(dt, t) {
   P.cd -= dt; P.spinCD -= dt; P.hurtCD -= dt; P.cloakCD -= dt; P.goldCD = (P.goldCD || 0) - dt; P.calm += dt; P.swing -= dt; P.spinAnim -= dt; P.safeT -= dt;
   if (P.cloak > 0) { P.cloak -= dt; if (P.cloak <= 0) { player.userData.mat.opacity = 1; player.userData.mat.transparent = false; } }
   if (P.calm > 5 && P.hp < P.max) P.hp = Math.min(P.max, P.hp + dt * .25);
-  if (S.quest === 0 && !PRO.on) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
+  if (S.quest === 0 && !PRO.on && !E2.on && (!S.ep1 || S.ep1 === "done")) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
   updateTimers(dt); updateKnives(dt); updateEnemies(dt, t); updateGuards(dt, t); updateWatchers(dt, t); updateMother(dt);
-  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateSleep(); triggers();
+  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateSleep(); triggers();
   if (!room && S.daylight < .4 && !inTown(P.pos) && Math.random() < dt * 0.6) SFX.chirp(); // crickets at night
   if (room && room.kind !== "visit" && room.kind !== "house" && Math.random() < dt * 0.5) SFX.drip();
   if (!room && !P.roping && P.cloak <= 0 && P.safeT <= 0 && !scene2 && S.quest >= 3) for (const s of sinkholes) if (s.alive && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.3) { enterSink(s); break; }
@@ -3019,6 +3069,7 @@ function camBlock(target, want) {
 }
 function updateCamera(dt) {
   const target = P.pos.clone(); target.y += 2.3 * player.scale.y; // (lower for the kid)
+  if (E1.pin && E1.boss) target.lerp(new V3(E1.boss.pos.x, target.y + 1.6, E1.boss.pos.z), 0.4); // pinned: frame him and the jaws over him
   const dist = room ? Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7) : camDist;
   const off = new V3(-Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(dist);
   const want = target.clone().add(off);
@@ -3075,7 +3126,7 @@ function syncLens(dt) {
 let hudT = 0;
 function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
-  const q = QUESTS[S.quest];
+  const q = S.ep1 && S.ep1 !== "done" ? EP1Q[S.ep1] : QUESTS[S.quest];
   $("qtitle").textContent = q.title; $("qhint").textContent = q.hint();
   $("hearts").innerHTML = `<span class="lbl">GEOFFREY</span><div class="hpbar${P.hp / P.max <= 0.3 ? " low" : ""}"><i style="width:${Math.max(0, P.hp / P.max) * 100}%"></i></div>`;
   $("gems").innerHTML = `<span class="lbl">SPARKS</span>` + RANKS.map(r => `<span><i class="gem${r === "grey" ? " hollow" : ""}" style="--c:${CSS[r]}"></i>${S.sparks[r]}</span>`).join("");
@@ -3087,6 +3138,7 @@ function hud(dt) {
     $("arrow").style.transform = `rotate(${-r}rad)`; $("dist").textContent = d < 6 ? "Here" : `${Math.round(d)} ft`; $("compass").hidden = false;
   } else $("compass").hidden = true;
   const boss = !room && enemies.find(e => e.kind === "deadwood" && e.alive && e.awake && distXZ(e.pos, P.pos) < 32);
+  $("knifeBar").hidden = !(S.knife === "half" && (S.ep1 === "boss" || S.ep1 === "pinned" || boss)); $("durBar").style.width = `${S.dur / 6 * 100}%`; $("durNum").textContent = S.dur <= 4 ? `DURABILITY ${S.dur}` : "";
   $("boss").hidden = !boss; if (boss) $("bossBar").style.width = `${Math.max(0, boss.hp / boss.maxHp) * 100}%`;
   const air = room && (room.kind === "sink" || room.kind === "mother"); // the show's "AIR ▬▬▬ 51" across the top
   $("air").hidden = !air;
@@ -3094,9 +3146,9 @@ function hud(dt) {
     $("airlabel").textContent = "AIR";
     $("airbar").style.width = `${clamp(room.air / room.max, 0, 1) * 100}%`; $("airnum").textContent = Math.max(0, Math.ceil(room.air)); $("air").classList.toggle("low", room.air <= 10);
   }
-  const count = room && room.kind === "pit" && room.lock; // and its big "SECONDS 9" for the drain
+  const pitCount = room && room.kind === "pit" && room.lock, count = pitCount || (E2.on && E2.count > 0); // the show's big "SECONDS 9"
   $("count").hidden = !count;
-  if (count) { $("countnum").textContent = Math.max(0, Math.ceil(room.timer)); $("count").classList.toggle("low", room.timer <= 3); }
+  if (count) { const v = pitCount ? room.timer : E2.count; $("countnum").textContent = Math.max(0, Math.ceil(v)); $("count").classList.toggle("low", v <= 3); }
   const verb = near ? (near.verb || "Talk") : "";
   $("prompt").hidden = !near || TOUCH || busy() || PRO.on; if (near) $("prompt").textContent = `E · ${verb === "Talk" ? "Talk to " + near.name : verb + ": " + near.name}`;
   $("tbTalk").hidden = !near || busy() || PRO.on; if (near) $("tbTalk").textContent = verb;
@@ -3114,10 +3166,12 @@ function controlsHTML() {
       <dt>R or right click</dt><dd>Spin: one swing, all the way around</dd><dt>Space</dt><dd>Jump</dd><dt>B</dt><dd>Summon: three sparks make one summon</dd>
       <dt>E</dt><dd>Talk, pay, use</dd><dt>G · C</dt><dd>Throw junk (they chase what shines) · Cloak, once you have one</dd><dt>M</dt><dd>Sound on or off</dd></dl>`;
 }
-function startGame(saved) {
+function startGame(saved, ep1) {
   SFX.init(); lastAmb = lastMood = ""; $("mute").hidden = $("pause").hidden = false; drawMute(); // sound can only start from a tap or click
   if (saved) {
-    S = Object.assign(fresh(), saved.S); S.wanted = false;
+    S = Object.assign(fresh(), saved.S); S.wanted = false; S.hid = false;
+    if (S.ep1 === "boss" || S.ep1 === "pinned") { S.ep1 = "hunt"; S.knife = "half"; S.dur = 6; } // the deadwood comes back when he's out with his three
+    if (S.ep1 === "fight") E1.again = true; // (and if the knife was already whole, it's still out there)
     P.pos.set(saved.pos[0], 0, saved.pos[1]);
     if (blockedWater(P.pos.x, P.pos.z) || Math.abs(P.pos.x) > 300 || Math.abs(P.pos.z) > 300) { const s = respawnSpot(); P.pos.set(s.x, 0, s.z); }
     for (const s of sinkholes) if (S.sinkDead.includes(s.i)) { s.alive = false; scene.remove(s.m, s.ring); }
@@ -3130,12 +3184,9 @@ function startGame(saved) {
   $("hud").hidden = false; $("touch").hidden = !TOUCH; $("keys").hidden = TOUCH;
   $("next").textContent = "";
   if (saved && S.visited && S.quest <= 2) return enterPit();
-  if (!saved) {
-    episode(2, "You voted B: hide it", CSS.green);
-    later(10, () => toast("The town still has the stage up in the square, where everybody gets their one summon. The governor is on it.", 6));
-    later(2.8, () => { caption("RENT: *THREE SPARKS* BY SUNDOWN", CSS.green, 3.6); card("RENT", "3 sparks, due at sundown"); });
-    later(3, () => toast("Rent is three sparks, by sundown. I hunted with my knife wrapped up like a stick, and I only used it when nobody was looking.", 8)); // after the title card
-  } else toast("Welcome back.", 2);
+  if (!saved && ep1) startEp1();
+  else if (!saved) introEp2();
+  else toast("Welcome back.", 2);
   save();
 }
 // The cold open of episode 1, in its own words. Shown once at the start of a new game (and skippable).
@@ -3169,9 +3220,9 @@ function coldOpen(done, items) {
     const go = ms => { clearTimeout(timer); timer = setTimeout(() => { if (i === me) next(); }, ms); }; // one timer at a time: never skips a line
     $("introWho").textContent = who; $("introSay").innerHTML = sayHTML(line); if (i === 0 || i === 2) SFX.boom();
     const fallback = () => { if (i !== me) return; audio = null; VOICE.say(line, who); go(est); };
-    if (SFX.muted() || !clip) { go(est); return; }
+    if (!clip) { go(est); return; }
     try {
-      audio = new Audio(`vo/ep1_${String(clip).padStart(2, "0")}.mp3`);
+      audio = clipAudio(`vo/ep1_${String(clip).padStart(2, "0")}.mp3`);
       audio.onended = () => go(450);
       audio.onloadedmetadata = () => { if (audio && isFinite(audio.duration) && audio.duration > 0) go(audio.duration * 1000 + 700); }; // in case "ended" never comes
       audio.onerror = fallback;
@@ -3181,7 +3232,7 @@ function coldOpen(done, items) {
   };
   const finish = () => { stopClip(); VOICE.stop(); box.hidden = true; box.onclick = null; document.removeEventListener("keydown", key, true); done(); };
   const next = () => { i++; if (i >= items.length) finish(); else show(); };
-  const key = e => { if (box.hidden) return; e.preventDefault(); e.stopPropagation(); if (e.key === "Escape") finish(); else if (!e.repeat) next(); };
+  const key = e => { if (box.hidden) return; e.preventDefault(); e.stopPropagation(); if (e.key === "m" || e.key === "M") { if (!e.repeat) toggleMute(); return; } if (e.key === "Escape") finish(); else if (!e.repeat) next(); };
   box.onclick = e => { if (e.target.id === "introSkip") finish(); else next(); };
   document.addEventListener("keydown", key, true);
   show();
@@ -3212,15 +3263,14 @@ function playClip(n, line, who = "") { // the show's own narration for this mome
   VOICE.note(line);
   $("toast").textContent = (who ? who + ": " : "") + line; $("toast").hidden = false; toastTimer = 2 + line.length / 14;
   if (PRO.clip) { try { PRO.clip.pause(); } catch (e) {} PRO.clip = null; }
-  if (SFX.muted()) return;
-  try { const a = new Audio(`vo/ep1_${String(n).padStart(2, "0")}.mp3`); PRO.clip = a; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  try { const a = clipAudio(typeof n === "string" ? `vo/${n}.mp3` : `vo/ep1_${String(n).padStart(2, "0")}.mp3`); PRO.clip = a; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
 }
 const PRO_WAY = () => [new V3(24, 0, 12), new V3(14, 0, 2), new V3(2, 0, -6), new V3(-8, 0, -22), new V3(PRISON_DOOR.x + 2.6, 0, PRISON_DOOR.z)];
 function startPrologue() {
   makePrologueCast(); showCast(true); proFig.guards.forEach(g => { g.visible = false; }); proFig.gov.visible = proFig.sterling.visible = proFig.wagon.visible = false;
   PRO.on = true; PRO.t = 0; PRO.fired = new Set();
   screenOpen = false; $("screen").hidden = true; $("mute").hidden = $("pause").hidden = false; drawMute(); $("touch").hidden = !TOUCH; $("keys").hidden = TOUCH; $("proSkip").hidden = false;
-  player.scale.setScalar(0.64); player.userData.scarfG.visible = false; showGear(); // a kid: no scarf, no knife, none of the gear he gets later
+  player.scale.setScalar(0.64); player.userData.scarfG.visible = false; S.collar = false; S.hid = false; showGear(); // a kid: no scarf, no knife, none of the gear he gets later
   room = { kind: "house", i: 0, t: 0, from: new V3(houses[0].x, 0, houses[0].z), prologue: true }; dressHouse(0);
   P.pos.set(HOUSE.x - 2.6, 0, HOUSE.z + 1.4); P.vy = 0; P.yaw = Math.PI * 0.8; camYaw = Math.PI * 0.82; camPitch = 0.32; snapCamera();
   S.daylight = 0.08; SFX.mood("room");
@@ -3230,10 +3280,10 @@ function finishPrologue(skipped) {
   PRO.on = false; if (PRO.clip) { try { PRO.clip.pause(); } catch (e) {} PRO.clip = null; } VOICE.stop();
   showCast(false); player.scale.setScalar(1); player.userData.scarfG.visible = true; room = null; $("proSkip").hidden = true; $("toast").hidden = true;
   P.pos.set(HOME_SPOT.x, 0, HOME_SPOT.z); P.vy = 0; camYaw = Math.PI * 1.15; camPitch = 0.36; S.daylight = 1;
-  const go = () => startGame(null);
+  const go = () => startGame(null, true); // then episode 1: graduation day
   if (skipped) return go();
   screenOpen = true; // nine years later: the rest of the opening, in the show's words
-  coldOpen(go, [{ who: "", line: "Nine years later.", secs: 2.4 }, { i: 4 }, { i: 6 }, { i: 7 }, { i: 10 }]);
+  coldOpen(go, [{ i: 4 }, { i: 5 }, { i: 6 }, { i: 7 }]); // the show's order: how colours work, sparks, Dad's purple, the thief's kid for nine years
 }
 function proPhase() { const T = PRO.t; return T < 6.6 ? "home" : T < 8.8 ? "guards" : T < 12.6 ? "grab" : T < 15.6 ? "drag" : T < 27 ? "street" : "governor"; }
 function updatePrologue(dt, t) {
@@ -3292,6 +3342,231 @@ function updatePrologue(dt, t) {
   }
 }
 tap("proSkip", () => finishPrologue(true));
+function introEp2() { // "You voted B: hide it": episode 2 starts, rent by sundown
+  episode(2, "You voted B: hide it", CSS.green);
+  later(10, () => toast("The town still has the stage up in the square, where everybody gets their one summon. The governor is on it.", 6));
+  later(2.8, () => { caption("RENT: *THREE SPARKS* BY SUNDOWN", CSS.green, 3.6); card("RENT", "3 sparks, due at sundown"); });
+  later(3, () => toast("Rent is three sparks, by sundown. I hunted with my knife wrapped up like a stick, and I only used it when nobody was looking.", 8)); // after the title card
+}
+// ---------------- episode 1: graduation day, half a knife, the deadwood, the other half ----------------
+const E1 = { t: 0, fired: new Set(), turn: false, hits: 0, boss: null, voteT: 0, lastK: -1, pin: null, dueT: 0, again: false, said16: false, ashPos: null, hareKills: 0, shoves: 0, shove: null };
+const EP1Q = {
+  grad: { title: "Graduation day", hint: () => E1.turn ? "Your turn. Step up on the stage." : "At eighteen everybody gets one summon, up on the stage, in front of the whole town.", target: () => E1.turn ? { x: STAGE.x, z: STAGE.z + 3.4 } : null },
+  hunt: { title: "Rent is due Friday", hint: () => total() >= 3 ? "Three sparks, all grey. Mom said come home first." : "Hunt hares in the woods with your half a knife. Three sparks.", target: () => nearestFoe("hare") },
+  boss: { title: "I thought it was a tree", hint: () => "It takes six hunters to bring one of these down. You have half a knife.", target: () => E1.boss && E1.boss.alive ? E1.boss.pos : null },
+  pinned: { title: "Don't break. Please.", hint: () => `Three grey sparks. Summon, right here. ${PRESS} ${KEY.summon}.`, target: () => null },
+  fight: { title: "The other half", hint: () => "The knife is whole. Now it can cut.", target: () => E1.boss && E1.boss.alive ? E1.boss.pos : null },
+  ash: { title: "Up to three more sparks, all grey", hint: () => S.collar ? "Green, twice. One in four hundred. Nobody gets that." : total() >= 3 ? `So I tried again. Summon, right here. ${PRESS} ${KEY.summon}.` : sparks.length ? "Pick up the sparks." : "Hunt for sparks. Three make one summon.", target: () => null },
+};
+const stagePlace = place("The stage", STAGE.x, STAGE.z + 3.4, talkStage, "Step up", 3); stagePlace.shown = () => S.ep1 === "grad" && E1.turn;
+function putSterling(x, y, z) { sterling.pos.set(x, y, z); sterling.g.position.copy(sterling.pos); sterling.shadow.position.set(x, y + 0.05, z); }
+function restoreSterling() { const x = PRISON_DOOR.x + 5, z = PRISON_DOOR.z + 3; putSterling(x, heightAt(x, z), z); }
+function startEp1() {
+  S.ep1 = "grad"; S.knife = "none"; S.reach = 3.2; S.dur = 6; S.collar = false; S.hid = false; showGear();
+  Object.assign(E1, { t: 0, fired: new Set(), turn: false, hits: 0, boss: null, pin: null, dueT: 0, again: false, said16: false, ashPos: null, hareKills: 0, shoves: 0, shove: null });
+  P.pos.set(STAGE.x + 1, 0, STAGE.z + 9); P.vy = 0; P.yaw = Math.PI; camYaw = Math.PI; camPitch = 0.22; snapCamera();
+  putSterling(STAGE.x + 1.6, heightAt(STAGE.x, STAGE.z) + 0.8, STAGE.z + 0.3); // up on the stage with his dad
+  card("GRADUATION", "Everybody gets one summon", "#ffffff");
+}
+function talkStage() { // Geoffrey's one summon, in front of the whole town: grey. Half a knife.
+  if (S.ep1 !== "grad" || !E1.turn) return;
+  E1.turn = false; S.ep1 = "hunt"; E1.t = 0; E1.fired = new Set();
+  world.eventBeam.visible = true; world.eventBeam.position.set(P.pos.x, P.pos.y + 22, P.pos.z); world.eventBeam.material.color.setHex(HEX.grey); world.eventBeam.material.opacity = 0.6; SFX.reveal("grey");
+  S.knife = "half"; S.reach = 3.2; S.dur = 6;
+  card("GREY", "Half a knife"); playClip(11, "And it was my turn. Half a knife. Rent was due Friday, so I went hunting with it.");
+  later(1.7, () => sayAt(crowd[0].pos, "Go steal the other half!", 2, 1.12));
+  later(4, () => { world.eventBeam.visible = false; restoreSterling(); });
+}
+function spawnEp1Boss() { // "I thought it was a tree"
+  if (inTown(P.pos)) return false;
+  for (let k = 0; k < 12; k++) {
+    const a = P.yaw + (k % 2 ? 1 : -1) * k * 0.4, x = P.pos.x + Math.sin(a) * 24, z = P.pos.z + Math.cos(a) * 24;
+    if (blockedWater(x, z) || SAFE.some(s => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
+    const e = wildMonster("deadwood", x, z, false);
+    if (e) { e.hp = e.maxHp = 6; e.extra = false; e.story = false; e.leashR = 220; e.creepR = 70; e.huntR = 30; E1.boss = e; return true; }
+  }
+  return false;
+}
+function shoveP(e) { // a swipe that throws him back across the snow (no damage: it's the pin that matters)
+  const away = new V3(P.pos.x - e.pos.x, 0, P.pos.z - e.pos.z); if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
+  E1.shove = away.normalize().multiplyScalar(13); P.vy = 5.5; P.ground = false; shakeT = 0.3; SFX.hurt();
+}
+function pinPlayer() { // it gets him down and pins him under its jaws; he holds half a knife against its teeth
+  if (S.ep1 !== "boss" || !E1.boss || E1.pin) return;
+  const dir = new V3(E1.boss.pos.x - P.pos.x, 0, E1.boss.pos.z - P.pos.z); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize();
+  S.ep1 = "pinned"; E1.pin = { t: 0, tick: 0, fired: new Set(), dir, at: P.pos.clone() };
+  P.yaw = Math.atan2(-dir.x, -dir.z); P.vy = 0; P.running = false; shakeT = 0.45; SFX.hurt(); SFX.land();
+  camYaw = Math.atan2(dir.x, dir.z) + Math.PI / 2; camPitch = 0.16;
+}
+const PIN_NECK = [new V3(0, 5.95, 2.2), new V3(0, 2.75, 1.25), new V3(0, 2.45, 1.1)]; // where its neck bends down to, and where the skull ends up
+function unpinBoss() { const b = E1.boss; if (!b) return; if (b.pinNeck) b.pinNeck.visible = false; b.head.position.set(0, 6.2, 2.45); }
+function ep1Whole() { // the other half: he's up, the knife is whole, the deadwood thrown off him
+  unpinBoss(); E1.pin = null; S.ep1 = "fight"; P.hurtCD = 1.5;
+  const b = E1.boss; if (b && b.alive) { const away = new V3(b.pos.x - P.pos.x, 0, b.pos.z - P.pos.z).normalize(); b.vel.copy(away).multiplyScalar(11); b.cd = 2.2; b.atk = 0; }
+  later(0.4, () => caption("IT WAS THE *OTHER HALF*", CSS.green, 3));
+}
+function ep1Reset() { // he died out there before the knife was whole: it goes back into the woods
+  unpinBoss(); E1.pin = null; E1.dueT = 0; E1.shoves = 0; E1.shove = null; E1.fired.delete("h2");
+  if (E1.boss) { E1.boss.alive = false; E1.boss.g.visible = E1.boss.shadow.visible = false; E1.boss.extra = true; E1.boss = null; }
+  S.ep1 = "hunt"; S.knife = "half";
+}
+function ashMound(at) { // where it fell: a low black heap of ash, a few dead sticks poking out of it
+  if (!world.ashHeap) {
+    const g = new THREE.Group(), m = lam(0x2a2c30);
+    const heap = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), m); heap.scale.y = 0.3; g.add(heap);
+    const lump = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), m); lump.scale.y = 0.4; lump.position.set(0.6, 0, -0.4); g.add(lump);
+    for (let i = 0; i < 5; i++) { const a = i * 1.27, r = 0.5 + (i % 3) * 0.55, st = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.06, 0.9 + (i % 2) * 0.7, 4), m); st.position.set(Math.sin(a) * r, 0.45, Math.cos(a) * r); st.rotation.set(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6); g.add(st); }
+    scene.add(g); world.ashHeap = g;
+  }
+  world.ashHeap.position.set(at.x, groundAt(at.x, at.z) - 0.04, at.z); world.ashHeap.visible = true; E1.ashPos = new V3(at.x, 0, at.z);
+}
+function ep1BossDown() { // it bursts into ash. "Up to three more sparks, all grey."
+  if (S.ep1 !== "fight" && S.ep1 !== "boss" && S.ep1 !== "pinned") return;
+  S.ep1 = "ash"; E1.pin = null; playClip(17, "Up to three more sparks, all grey.");
+  if (E1.boss) { const at = E1.boss.pos.clone(); for (let i = 0; i < 2; i++) dropSpark(at, "grey"); ashMound(at); E1.boss.extra = true; } // (it goes back into the wild pool, never a fixed one)
+}
+function voteCard() { // the show's ending: what would you do? A or B
+  menuOpen = true; menuKind = "vote";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>What would you do?</h2>
+    <div class="pausebtns"><button class="btn" data-vote="a">A: Show them. Get Dad out, or get taken.</button>
+    <button class="btn" data-vote="b">B: Hide it. Stay safe. Dad stays in.</button></div><p class="odds">Comment A or B. The comments said B.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E1.voteT); E1.voteT = setTimeout(() => castVote("b"), 12000);
+}
+function castVote(v) {
+  clearTimeout(E1.voteT); if (menuKind === "vote") closeMenu();
+  if (v === "a") toast("The comments voted B. Hide it.", 3);
+  S.ep1 = "done"; S.knife = "green"; S.reach = 4.5; S.collar = true; restoreSterling(); startEp2Open(); save();
+}
+function ep1Twice() { // "So, I tried again. Again? That's one in twenty, twice in a row."
+  card("GREEN, TWICE", "1 in 400", CSS.green);
+  playClip(18, "So, I tried again. Again? That's one in twenty, twice in a row.");
+  later(9.5, () => { playClip(19, "He gets that, unless my dad was telling the truth. If I show the government, maybe my dad comes home. Or maybe they take me, too."); later(9.6, voteCard); });
+}
+// ---------------- episode 2 opens: "You told me to hide it! I had about 10 seconds!" ----------------
+// (the show: a line of lanterns comes through the trees; he buries the knife and the collar in the deadwood's ash; the guards
+// find the thief's kid standing in it; Sterling says "I did" and the patrol report says so too; they leave and he digs it all out)
+const E2 = { on: false, t: 0, fired: new Set(), hidden: false, ash: null, count: 0, from: null, out: false, outT: 0, guards: null, safe: null };
+const ashPlace = place("The ash", 0, 0, () => hideKnife(), "Bury the knife and collar", 6); ashPlace.shown = () => E2.on && E2.count > 0 && !E2.hidden;
+function hideKnife() {
+  if (!E2.on || E2.hidden || E2.count <= 0) return;
+  E2.hidden = true; S.knife = "none"; S.hid = true; showGear(); SFX.land(); puff(P.pos, false);
+  caption("THE KNIFE AND THE COLLAR, *IN THE ASH*", CSS.grey, 2.6);
+}
+function ashGuards() { // the patrol: spears up, lanterns low
+  if (!E2.guards) E2.guards = [0, 1, 2].map(() => { const g = figure({ armor: true, scale: 1.08, cheap: true }); holdSpear(g, "R"); holdLantern(g, "L"); g.visible = false; scene.add(g); const sh = blob(0.6); sh.visible = false; return { g, pos: new V3(), shadow: sh }; });
+  return E2.guards;
+}
+const sterlingSword = (() => { // his blue from graduation: a big sword, held point down
+  const g = new THREE.Group(), bm = basic(HEX.blue), pale = basic(0xdbe8ff);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.17, 1.75, 0.05), bm); blade.position.y = -1.08;
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.7, 0.06), pale); edge.position.set(0.05, -1.08, 0);
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.07, 0.09), pale); guard.position.y = -0.17;
+  const gl = glow(HEX.blue, 2); gl.position.y = -1; g.add(blade, edge, guard, gl); g.visible = false; sterling.g.userData.handR.add(g); return g;
+})();
+function showReport(secs) { const r = $("report"), k = (showReport.n = (showReport.n || 0) + 1); r.classList.add("on"); later(secs, () => { if (showReport.n === k) r.classList.remove("on"); }); }
+function startEp2Open() {
+  Object.assign(E2, { on: true, t: 0, fired: new Set(), hidden: false, out: false, outT: 0, count: 0 });
+  E2.ash = E1.ashPos ? E1.ashPos.clone() : P.pos.clone();
+  if (distXZ(P.pos, E2.ash) > 7) { P.pos.set(E2.ash.x + 1.3, 0, E2.ash.z + 1.3); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); } // the episode opens at the ash
+  ashPlace.pos.set(E2.ash.x, 0, E2.ash.z);
+  if (!E2.safe) { E2.safe = { x: E2.ash.x, z: E2.ash.z, r: 26 }; SAFE.push(E2.safe); } // monsters keep clear of the ash while the patrol's there
+  const dir = new V3(-E2.ash.x, 0, -E2.ash.z); if (dir.lengthSq() < 1) dir.set(0, 0, 1); dir.normalize(); E2.from = E2.ash.clone().addScaledVector(dir, 48); // out from town
+  ashGuards();
+  episode(2, "You voted B: hide it", CSS.green);
+}
+const E2_SPOTS = [new V3(-4.4, 0, 2.2), new V3(4.4, 0, 2.2), new V3(0.8, 0, 6.2), new V3(-1.3, 0, 3.8)]; // three guards round him, Sterling in front
+function updateEp2Open(dt, t) {
+  if (!E2.on) return;
+  E2.t += dt; const T = E2.t, cue = (k, at, fn) => { if (T >= at && !E2.fired.has(k)) { E2.fired.add(k); fn(); } };
+  P.hurtCD = Math.max(P.hurtCD, 0.3); // nothing bites during the scene
+  cue("a", 3, () => { playClip("ep2_01", "You told me to hide it! I had about 10 seconds!"); E2.count = 10; });
+  if (E2.count > 0) { const before = Math.ceil(E2.count); E2.count = Math.max(0, E2.count - dt); if (Math.ceil(E2.count) !== before) SFX.tick(E2.count <= 3); }
+  cue("law", 10.4, () => playClip("ep2_02", "Because here's the law. A color only counts if an official watched you summon it. No witness and it's stolen. That's how they got my dad."));
+  const arrive = smooth(clamp((T - 3) / 15, 0, 1)), leave = E2.out ? smooth(clamp((T - E2.outT) / 8, 0, 1)) : 0, k = arrive * (1 - leave);
+  if (T >= 3) { // the patrol (and Sterling) walk out of the trees to the ash, and later back the way they came
+    const walking = (arrive < 1 && !E2.out) || (E2.out && leave < 1);
+    const fwd = new V3(E2.from.x - E2.ash.x, 0, E2.from.z - E2.ash.z).normalize(), side = new V3(-fwd.z, 0, fwd.x);
+    [...E2.guards, null].forEach((e, i) => {
+      const o = E2_SPOTS[i], off = side.clone().multiplyScalar(o.x).addScaledVector(fwd, o.z);
+      const goal = E2.ash.clone().add(off), at = E2.from.clone().addScaledVector(off, 1.6).lerp(goal, k);
+      const look = walking ? (E2.out ? E2.from : goal) : P.pos, face = Math.atan2(look.x - at.x, look.z - at.z);
+      if (e) { e.g.visible = e.shadow.visible = true; e.pos.set(at.x, heightAt(at.x, at.z), at.z); e.g.position.copy(e.pos); e.g.rotation.y = face; e.shadow.position.set(at.x, e.pos.y + 0.05, at.z); walkAnim(e.g, t + i * 0.7, walking, false, dt); }
+      else { putSterling(at.x, heightAt(at.x, at.z), at.z); sterling.g.rotation.y = face; walkAnim(sterling.g, t, walking, false, dt); sterlingSword.visible = true; }
+    });
+  }
+  cue("b", 13, () => { // the ten seconds are up: they're close enough to see a green glow
+    if (E2.hidden) return;
+    caption("*SEEN*", CSS.gold); SFX.alarm(); E2.on = false; endEp2Scene(); arrest(); introRent();
+  });
+  if (!E2.on) return;
+  cue("c", 19.9, () => playClip("ep2_03", "They found a dead deadwood and the thief's kid standing in the ash. Who killed it?"));
+  cue("d", 28.3, () => { playClip("ep2_04", "I did.", "Sterling"); caption("I *DID*", CSS.grey, 2); });
+  cue("e", 30.1, () => { playClip("ep2_05", "He never even looked at me, and they wrote it down because he's the governor's son."); showReport(5); });
+  cue("f", 35.6, () => { E2.out = true; E2.outT = T; });
+  cue("g", 36.4, () => { playClip("ep2_06", "When they left, I dug my knife back out. Two greens in a row. One man would know why."); S.knife = "green"; S.hid = false; showGear(); card("GREEN, TWICE", "1 in 400", CSS.green); });
+  cue("h", 42.4, () => { E2.on = false; endEp2Scene(); introRent(); });
+}
+function endEp2Scene() {
+  if (E2.guards) E2.guards.forEach(e => { e.g.visible = e.shadow.visible = false; });
+  if (E2.safe) { const si = SAFE.indexOf(E2.safe); if (si >= 0) SAFE.splice(si, 1); E2.safe = null; }
+  sterlingSword.visible = false; restoreSterling(); E2.count = 0; S.hid = false; if (S.knife === "none") S.knife = "green"; showGear(); $("report").classList.remove("on");
+}
+function introRent() { // then: rent, three sparks, by sundown
+  later(0.5, () => { caption("RENT: *THREE SPARKS* BY SUNDOWN", CSS.green, 3.6); card("RENT", "3 sparks, due at sundown"); playClip("ep2_07", "But first, rent, three sparks, by sundown. So I hunted with my knife wrapped up like a stick, and I only used it when nobody was looking. By sundown I had six, three for the rent."); });
+  later(14, () => toast("The town still has the stage up in the square, where everybody gets their one summon. The governor is on it.", 6));
+}
+function updateEp1(dt, t) {
+  if (!S.ep1 || S.ep1 === "done" || PRO.on) return;
+  E1.t += dt; const T = E1.t, cue = (k, at, fn) => { if (T >= at && !E1.fired.has(k)) { E1.fired.add(k); fn(); } };
+  if (S.ep1 === "grad") {
+    cue("g1", 0.6, () => playClip(9, "At eighteen, you graduate, and they finally let you hunt. First, everybody gets one summon in front of the whole town."));
+    cue("g2", 7.6, () => { playClip(10, "Sterling's dad runs the government. He bought him a thousand. Fifty greens, and one blue."); card("1,000 SUMMONS", "Fifty greens, one blue", CSS.blue); });
+    if (T > 7.6 && T < 16) { // Sterling's thousand: the beam flickers grey and green, and at the end one blue
+      const k = Math.floor((T - 7.6) * 5), col = T > 15 ? HEX.blue : (k % 7 === 3 ? HEX.green : HEX.grey);
+      world.eventBeam.visible = true; world.eventBeam.position.set(sterling.pos.x, sterling.pos.y + 22, sterling.pos.z); world.eventBeam.material.color.setHex(col); world.eventBeam.material.opacity = 0.55;
+      if (k !== E1.lastK) { E1.lastK = k; SFX.climb(k % 4); }
+    } else if (T >= 16 && T < 16.6) world.eventBeam.visible = false;
+    cue("g3", 16.5, () => { E1.turn = true; caption("AND IT WAS *MY TURN*", CSS.grey, 3); });
+  } else if (S.ep1 === "hunt") {
+    cue("h1", 4, () => playClip(12, "When you get three, come home first. I want to watch.", "Mom"));
+    if (total() >= 3 && !inTown(P.pos) && !E1.fired.has("h2")) {
+      E1.fired.add("h2"); E1.dueT = T + 8.5;
+      playClip(13, "First kill, nothing. Second kill, nothing. It took me four days to get three sparks, all grey.");
+      card("FOUR DAYS", "Three sparks, all grey", "#ffffff");
+    }
+    if (E1.dueT && T >= E1.dueT) { // then everything runs past him the wrong way, and it comes
+      if (!spawnEp1Boss()) E1.dueT = T + 1; // (not in town: it waits till he's back out)
+      else {
+        E1.dueT = 0; S.ep1 = "boss"; E1.t = 0; E1.fired = new Set();
+        playClip(14, "Then, everything in the forest started running the wrong way."); caption("EVERYTHING STARTED RUNNING THE *WRONG WAY*", CSS.grey, 3.2);
+        card("DEADWOOD", "Hunters needed: 6", "#ffffff");
+      }
+    }
+  } else if (S.ep1 === "boss") {
+    if (E1.shove) { const nx = P.pos.x + E1.shove.x * dt, nz = P.pos.z + E1.shove.z * dt; if (!blockedWater(nx, nz)) { P.pos.x = nx; P.pos.z = nz; } E1.shove.multiplyScalar(Math.pow(0.015, dt)); if (E1.shove.length() < 0.6) E1.shove = null; }
+    cue("b1", 5.5, () => playClip(15, "I thought it was a tree. It takes six hunters to bring one of these down. I had half a knife."));
+    cue("b2", 11.5, () => card("GREY", "Half a knife", CSS.grey));
+  } else if (S.ep1 === "pinned" && E1.pin) {
+    const pin = E1.pin, b = E1.boss; pin.t += dt; const pt = pin.t, pc = (k, at, fn) => { if (pt >= at && !pin.fired.has(k)) { pin.fired.add(k); fn(); } };
+    P.pos.x = pin.at.x; P.pos.z = pin.at.z; P.vy = 0; P.hurtCD = Math.max(P.hurtCD, 0.5); // held down; nothing else gets a bite in
+    if (b && b.alive) { // its skull right over him, jaws open on the knife
+      const x = pin.at.x + pin.dir.x * 3.3, z = pin.at.z + pin.dir.z * 3.3;
+      b.pos.set(x, groundAt(x, z), z); b.vel.set(0, 0, 0); b.yaw = Math.atan2(-pin.dir.x, -pin.dir.z); b.atk = 0.4; b.cd = Math.max(b.cd, 1); b.awake = true;
+      if (!b.pinNeck) { b.pinNeck = new THREE.Group(); b.pinNeck.add(new THREE.Mesh(cap(0.22, 1, 0.2), HIDE), new THREE.Mesh(cap(0.22 + PAD * 3, 1, 0.2 + PAD * 3), RIM)); b.g.add(b.pinNeck); }
+      const top = PIN_NECK[0], low = PIN_NECK[1], d = low.clone().sub(top);
+      b.pinNeck.visible = true; b.pinNeck.position.copy(top).add(low).multiplyScalar(0.5); b.pinNeck.scale.set(1, d.length(), 1); b.pinNeck.quaternion.setFromUnitVectors(UP, d.normalize());
+      b.head.position.copy(PIN_NECK[2]);
+    }
+    pc("p0", 0.3, () => { if (!E1.said16) { E1.said16 = true; playClip(16, "Not even a scratch. If an item breaks, it's gone for good."); } caption("IF AN ITEM BREAKS, IT'S *GONE FOR GOOD*", CSS.grey, 3); });
+    pin.tick += dt; if (pin.tick >= 1.2 && S.dur > 2) { pin.tick = 0; S.dur--; SFX.hit(P.pos); shakeT = 0.15; } // the teeth grinding on it
+    pc("p1", 5, () => caption("DON'T *BREAK*", CSS.grey, 1.6));
+    pc("p2", 6.6, () => caption("*PLEASE*", CSS.grey, 1.4));
+    pc("p3", 8, () => { if (total() < 3) give("grey", 3 - total()); caption("THREE *GREY* SPARKS", CSS.grey, 2.6); playClip(12, "When you get three, come home first. I want to watch.", "Mom"); });
+    pc("p4", 12.5, () => { caption("SUMMON. *RIGHT HERE.*", CSS.green, 3); toast(`${PRESS} ${KEY.summon} to summon.`, 4); });
+  } else if (S.ep1 === "fight" && E1.again && (!E1.boss || !E1.boss.alive) && !inTown(P.pos)) { // (back from a saved game: it's still out there)
+    if (spawnEp1Boss()) E1.again = false;
+  }
+}
 function titleScreen() {
   const saved = load();
   $("boot").innerHTML = `<h1>Geoffrey <span>The Traveler</span></h1>
@@ -3337,7 +3612,7 @@ function frame(now) {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-setInterval(() => { if (!screenOpen && !room && !busy()) save(); }, 10000);
+setInterval(() => { if (!screenOpen && !room && !busy() && !PRO.on && !E2.on) save(); }, 10000); // (not mid-prologue: Continue would skip episode 1)
 (function grain() { // the show's film grain: a small tile of noise that jumps around a few times a second (CSS moves it)
   const c = document.createElement("canvas"); c.width = c.height = 160; const x = c.getContext("2d"), d = x.createImageData(160, 160);
   for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() < .5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.random() * 255; }
@@ -3346,7 +3621,7 @@ setInterval(() => { if (!screenOpen && !room && !busy()) save(); }, 10000);
 titleScreen();
 { // after "Start over" the page reloads straight into a new game; sound wakes on the first touch or key
   let auto = false; try { auto = sessionStorage.getItem("geoffrey-autostart") === "1"; sessionStorage.removeItem("geoffrey-autostart"); } catch (e) {}
-  if (auto) startGame(null);
+  if (auto) { SFX.init(); startPrologue(); } // start over means from the very beginning
   const wake = () => SFX.init(); addEventListener("pointerdown", wake, { once: true }); addEventListener("keydown", wake, { once: true });
 }
 requestAnimationFrame(frame);
@@ -3364,6 +3639,12 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     wanted: () => !!S.wanted, wallR: () => WALL_R, prisonH: () => PRISON.h, birdsResting: () => crows.birds.filter(b => b.perch && b.air < 0.05).length,
     barks: () => barkCount, event: r => startEvent(r), evPhase: () => ev ? ev.phase : "none", evCount: () => evCount, spiders: () => enemies.filter(e => e.kind === "spider" && e.alive).length,
     prologue: () => ({ on: PRO.on, t: +PRO.t.toFixed(1), phase: PRO.on ? proPhase() : "done" }), skipPrologue: () => finishPrologue(true),
+    ep2open: () => ({ on: E2.on, t: +E2.t.toFixed(1), count: +E2.count.toFixed(1), hidden: E2.hidden, out: E2.out, knife: S.knife, collar: G.collar.visible, report: $("report").classList.contains("on"), guards: E2.guards ? E2.guards.filter(e => e.g.visible).length : 0, sword: sterlingSword.visible }),
+    ep1: () => ({ stage: S.ep1, knife: S.knife, dur: S.dur, beam: world.eventBeam.visible, boss: !!(E1.boss && E1.boss.alive), turn: E1.turn, pin: !!E1.pin, collar: G.collar.visible, ash: !!(world.ashHeap && world.ashHeap.visible), bossHp: E1.boss ? E1.boss.hp : null }),
+    pickups: () => sparks.map(k => ({ x: k.m.position.x, z: k.m.position.z, rank: k.rank })),
+    bossPos: () => E1.boss ? { x: E1.boss.pos.x, z: E1.boss.pos.z } : null, momPos: () => ({ x: mom.pos.x, z: mom.pos.z }),
+    skipEp1: () => { clearTimeout(E1.voteT); if (menuOpen) closeMenu(); timers.length = 0; room = null; dq = null; $("dialog").hidden = true; E2.on = false; endEp2Scene(); S.ep1 = "done"; S.knife = "green"; S.reach = 4.5; S.dur = 6; S.collar = true; S.hid = false; unpinBoss(); E1.pin = null; S.sparks = { grey: 0, green: 0, blue: 0, purple: 0 }; S.items = []; S.junk = 0; S.summons = 0;
+      restoreSterling(); world.eventBeam.visible = false; if (E1.boss) { E1.boss.alive = false; E1.boss.g.visible = E1.boss.shadow.visible = false; } P.pos.set(HOME_SPOT.x, 0, HOME_SPOT.z); showGear(); introEp2(); },
     skipIntro: () => { if (!$("intro").hidden) $("introSkip").click(); },
     pose: (t, run) => { debugPose = t == null ? null : { t, run: !!run }; }, force: r => { forceRoll = r; },
     rolls: (n, sl) => { const h = {}; for (let i = 0; i < n; i++) { const r = rollRank(sl); h[r] = (h[r] || 0) + 1; } return h; },
