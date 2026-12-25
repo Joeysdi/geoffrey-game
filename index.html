@@ -299,6 +299,7 @@ const GEAR = {
   "Green boots": { rank: "green", what: "The fast kind. You run faster." },
   "Green breastplate": { rank: "green", what: "Hunters save ten years for one. Bites hurt half as much." },
   "Green rope": { rank: "green", what: "The kind that doesn't let go. It gets you over gaps." },
+  "Gold sword": { rank: "gold", what: "Nobody alive has ever seen a gold. One swing cut the cloud and the sea in half. Then it went dark." },
   "Second gauntlet": { rank: "blue", what: "For my left hand. My knife is two halves now, forty feet each." },
   "Blue gauntlet": { rank: "blue", what: "On my knife arm. No time to learn it: it throws my knife out forty feet, all the way around, and brings it back." },
   "Blue greaves": { rank: "blue", what: "They stick to anything. You jump much higher." },
@@ -382,7 +383,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 700);
 // the show's world: misty neutral greys by day, a deep blue-grey at night, one glowing colour at a time
 const FOG = { day: new THREE.Color(0xc2c4c7), night: new THREE.Color(0x34415f), pit: new THREE.Color(0x17181b),
-  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28), sea: new THREE.Color(0x1d2a33), under: new THREE.Color(0x0d4651) };
+  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28), sea: new THREE.Color(0x1d2a33), under: new THREE.Color(0x0d4651), shore: new THREE.Color(0xb3b7bc), rough: new THREE.Color(0x4b525c), black: new THREE.Color(0x05070a), ocean: new THREE.Color(0x7c848e), ship: new THREE.Color(0x6f7782), gold: new THREE.Color(0xd9b84a), moon: new THREE.Color(0xb4b2c4) };
 scene.fog = new THREE.Fog(FOG.day.clone(), 16, 160);
 scene.background = scene.fog.color;
 const hemi = new THREE.HemisphereLight(0xf2f4f6, 0x55585e, 0.95); scene.add(hemi);
@@ -1461,6 +1462,8 @@ const G = {};
   G.scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.34, 8), lam(0x8c96a3)); G.scarf.position.y = -0.24; u.foreR.add(G.scarf);
   G.gauntR = new THREE.Mesh(cap(0.1, 0.44, 0.085), basic(0x9fd4ff)); G.gauntR.position.y = -0.22; G.gauntR.visible = false; u.foreR.add(G.gauntR); // the blue gauntlet on his knife arm (episode 3)
   G.gauntL = new THREE.Mesh(cap(0.1, 0.44, 0.085), basic(0x9fd4ff)); G.gauntL.position.y = -0.22; G.gauntL.visible = false; u.foreL.add(G.gauntL); // and the second, for his left hand (episode 6)
+  G.goldSword = new THREE.Mesh(new THREE.BoxGeometry(0.13, 2.5, 0.05), basic(HEX.gold)); G.goldSword.position.set(0, -1.3, 0.04); G.goldSword.visible = false; u.handR.add(G.goldSword); // the gold sword (episode 9)
+  G.cape = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.5), new THREE.MeshLambertMaterial({ color: HEX.purple, side: THREE.DoubleSide })); G.cape.position.set(0, 1.58, -0.2); G.cape.rotation.x = 0.1; G.cape.visible = false; u.body.add(G.cape); // the purple cloak (episode 7)
   // "Green. A collar." (episode 1's second summon): a glowing green ring round his neck, a short chain hanging down the front
   G.collar = new THREE.Group(); const cm = basic(HEX.green);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 20), cm); ring.rotation.x = Math.PI / 2; G.collar.add(ring);
@@ -1473,7 +1476,9 @@ function showGear() {
   G.greaveL.visible = G.greaveR.visible = has("Blue greaves");
   G.helm.visible = has("Blue helm");
   G.collar.visible = !!S.collar && !S.hid; // (buried in the ash with the knife for a minute, in episode 2)
-  G.gauntL.visible = has("Second gauntlet");
+  G.gauntL.visible = has("Second gauntlet"); G.cape.visible = has("Purple cloak");
+  G.goldSword.visible = !!(has("Gold sword") && room && room.kind === "ship"); G.goldSword.material.color.setHex(E9.swordLit ? HEX.gold : 0x3a3c40); if (E9.swordGlow) E9.swordGlow.visible = !!E9.swordLit; // (it went dark)
+  const swordHand = S.armHurt ? player.userData.handL : player.userData.handR; if (G.goldSword.parent !== swordHand) swordHand.add(G.goldSword); // (a tooth through his sword arm: the left hand)
 }
 const P = { pos: new V3(HOME_SPOT.x, 0, HOME_SPOT.z), vy: 0, yaw: 0, hp: 5, max: 5, ground: true, knives: [], cd: 0, spinCD: 0,
   cloak: 0, cloakCD: 0, hurtCD: 0, calm: 0, moving: false, roping: null, swing: 0, spinAnim: 0, safeT: 0 };
@@ -2013,7 +2018,10 @@ const QUESTS = [
   { title: "Prove yourself in the hole", hint: () => "The top of the wall was broken off. Climb down.", target: () => holeSpot.pos },
   { title: "Prove yourself in the cage", hint: () => cageHint(), target: () => null },
   { title: "A dragon that owes me its life", hint: () => E6.stage === "tame" ? (E6.chinDown ? `Strap the collar on the green stump. ${PRESS} ${KEY.talk}.` : E6.fired.has("t7") ? `Show him the collar. ${PRESS} ${KEY.talk} by the last head.` : "The last head begged. So I put my knife down.") : E6.stage === "lore" ? "Cleo, and the old man's story." : seaHint(), target: () => null },
-  { title: "Ride out with Cleo", hint: () => "To be continued.", target: () => null },
+  { title: "Ride out with Cleo", hint: () => shoreHint(), target: () => null },
+  { title: "Follow Trinity", hint: () => oceanHint(), target: () => null },
+  { title: "Tame it", hint: () => shipHint(), target: () => null },
+  { title: "Wait for it, or run?", hint: () => "To be continued.", target: () => null },
 ];
 function setQuest(i) { S.quest = i; save(); }
 
@@ -2366,6 +2374,9 @@ function enterSink(s) {
 function roomSwing() {
   if (room.kind === "cage") return cageSwing();
   if (room.kind === "sea") return seaSwing();
+  if (room.kind === "shore") return shoreSwing();
+  if (room.kind === "ocean") return ocean8Swing();
+  if (room.kind === "ship") return shipSwing();
   if (room.kind === "visit" || room.kind === "house" || (room.kind === "pit" && P.cd > 0)) return;
   P.cd = 0.5; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(room.kind !== "pit");
   if (room.kind === "pit") { ringFx(P.pos, 4.5, HEX.green); return; }
@@ -2526,6 +2537,7 @@ function rollRank(sl) { const w = oddsFor(sl); let x = Math.random() * w.reduce(
 function openSummon() {
   if (busy() || P.roping || PRO.on) return;
   if (room && (room.kind === "visit" || room.kind === "pit")) return;
+  if (room && ((room.kind === "ship" && E9.stage !== "summon") || (room.kind === "ocean" && E8.stage !== "summon") || (room.kind === "shore" && E7.stage !== "sparks") || (room.kind === "sea" && E6.stage !== "under"))) return toast("Not now. Keep your sparks.");
   if (room && room.kind === "mother" && room.summoned) return toast("No time for another one.");
   if (total() < 3) return toast("Three sparks make one summon. Hunt for more sparks.");
   if (S.ep1 === "grad" || S.ep1 === "hunt") return toast("Mom said: when you get three, come home first. She wants to watch.");
@@ -2563,6 +2575,9 @@ $("menu").addEventListener("click", e => {
   else if (t.dataset.vote) castVote(t.dataset.vote);
   else if (t.dataset.vote5) castVote5(t.dataset.vote5);
   else if (t.dataset.vote6) castVote6(t.dataset.vote6);
+  else if (t.dataset.vote7) castVote7(t.dataset.vote7);
+  else if (t.dataset.vote8) castVote8(t.dataset.vote8);
+  else if (t.dataset.vote9) castVote9(t.dataset.vote9);
   else if (t.dataset.vote4) castVote4(t.dataset.vote4);
   else if (t.dataset.vote2) castVote2(t.dataset.vote2);
   else if (t.dataset.vote3) castVote3(t.dataset.vote3);
@@ -2581,7 +2596,13 @@ function doSummon() {
   const witnessed = rank !== "grey" && witness("summon"); // a grey in front of the guards: nobody cares
   if (witnessed) goWanted();
   let name, what;
-  if (room && room.kind === "sea" && E6.stage === "under") { // three greens under the water: blue, a second gauntlet
+  if (room && room.kind === "ship" && E9.stage === "summon") { // summon nineteen, two greys and a purple, one second: the whole sky goes gold
+    rank = "gold"; name = "Gold sword"; what = "The whole sky went gold. My dad had a sword. His was purple."; if (!has(name)) addItem(name); later(0.4, ep9Gold);
+  } else if (room && room.kind === "ocean" && E8.stage === "summon") { // summon eighteen, in the water: a helmet (he wanted a sword)
+    rank = "blue"; name = "Blue helm"; what = "I wanted a sword. It sees through the cloud."; if (!has(name)) addItem(name); showGear(); later(0.4, ep8Helm);
+  } else if (room && room.kind === "shore" && E7.stage === "sparks") { // summon seventeen: his first purple, a cloak
+    rank = "purple"; name = "Purple cloak"; what = "It grew right out of my dad's scarf."; if (!has(name)) addItem(name); later(0.4, ep7Cloak);
+  } else if (room && room.kind === "sea" && E6.stage === "under") { // three greens under the water: blue, a second gauntlet
     rank = "blue"; name = "Second gauntlet"; what = "For my left hand."; if (!has(name)) addItem(name); showGear(); later(0.4, ep6SecondGauntlet);
   } else if (room && room.kind === "cage") { // the show's own rolls in the cage: six grey junk, then the blue
     if (E5.junk >= 6 || used.includes("blue")) {
@@ -2661,6 +2682,8 @@ function cloak() {
   P.cloak = 5; P.cloakCD = 18; player.userData.mat.transparent = true; player.userData.mat.opacity = .25;
   for (const g of guards) { g.state = "patrol"; g.mark.visible = false; }
   caption("*GONE*", CSS.purple);
+  if (E7.waitCloak) ep7Cloaked();
+  if (room && room.kind === "ocean" && E8.stage === "thrown" && !E8.cloaked) { E8.cloaked = true; ep8Cloak(); }
 }
 const ZZ = canvasTex(64, 64, (x) => { x.fillStyle = "#ffd24d"; x.font = "bold 30px sans-serif"; x.fillText("z", 12, 52); x.font = "bold 22px sans-serif"; x.fillText("z", 34, 30); });
 world.zz = new THREE.Sprite(new THREE.SpriteMaterial({ map: ZZ, transparent: true, depthWrite: false })); world.zz.scale.set(1.3, 1.3, 1); world.zz.visible = false; scene.add(world.zz);
@@ -2682,11 +2705,13 @@ function updateSleep() { // the little zz over whoever is asleep
 }
 function respawnSpot() { return S.quest <= 1 ? HOME_SPOT : S.quest <= 4 ? MARSH_EDGE : ROAD_START; }
 function hurt(n) {
-  if (P.hurtCD > 0 || busy() || (room && room.kind !== "cage")) return;
+  if (P.hurtCD > 0 || busy() || (room && room.kind !== "cage" && room.kind !== "shore" && room.kind !== "ship")) return;
   P.hurtCD = .6; P.calm = 0; P.hp -= has("Green breastplate") ? n / 2 : n; shakeT = .25; SFX.hurt();
   flash("radial-gradient(ellipse at center, rgba(255,40,40,0) 45%, rgba(255,40,40,.85) 100%)", .7);
   if (P.hp <= 0) {
     if (room && room.kind === "cage") { SFX.down(); return cageDown(); }
+    if (room && room.kind === "ship") { SFX.down(); P.hp = P.max; P.hurtCD = 3; P.pos.set(OCEAN.x + 5.5, DECK, OCEAN.z + 17); snapCamera(); caption("DOWN. *GET UP.*", CSS.blue, 2); return; }
+    if (room && room.kind === "shore") { SFX.down(); P.hp = P.max; P.hurtCD = 3; P.pos.set(SHORE.x, 0, SHORE.z + 32); snapCamera(); caption("DOWN. *GET UP.*", CSS.blue, 2); return; }
     const lost = Math.floor(total() / 3); spend(lost); P.hp = P.max; P.hurtCD = 3; P.safeT = 4; SFX.down();
     const s = respawnSpot(); P.pos.set(s.x, 0, s.z); P.vy = 0; snapCamera();
     if (S.wanted) { S.wanted = false; for (const g of guards) { g.state = "patrol"; g.chase = 0; g.mark.visible = false; } } // dying ends it
@@ -2711,6 +2736,9 @@ addEventListener("keydown", e => {
     if (menuKind === "vote3") { if (k === "a" || k === "1" || k === "enter") castVote3("a"); else if (k === "b" || k === "2") castVote3("b"); return; }
     if (menuKind === "vote2") { if (k === "a" || k === "1") castVote2("a"); else if (k === "b" || k === "2" || k === "enter") castVote2("b"); return; }
     if (menuKind === "vote4") { if (k === "a" || k === "1" || k === "enter") castVote4("a"); else if (k === "b" || k === "2") castVote4("b"); return; }
+    if (menuKind === "vote9") { if (k === "a" || k === "1") castVote9("a"); else if (k === "b" || k === "2") castVote9("b"); return; }
+    if (menuKind === "vote8") { if (k === "a" || k === "1") castVote8("a"); else if (k === "b" || k === "2" || k === "enter") castVote8("b"); return; }
+    if (menuKind === "vote7") { if (k === "a" || k === "1" || k === "enter") castVote7("a"); else if (k === "b" || k === "2") castVote7("b"); return; }
     if (menuKind === "vote6") { if (k === "a" || k === "1" || k === "enter") castVote6("a"); else if (k === "b" || k === "2") castVote6("b"); return; }
     if (menuKind === "vote5") { if (k === "a" || k === "1" || k === "enter") castVote5("a"); else if (k === "b" || k === "2") castVote5("b"); return; }
     if (menuKind === "pause") { if (k === "escape" || k === "p") closeMenu(); else if (k === "enter" || k === " ") { const b = document.activeElement && document.activeElement.closest && document.activeElement.closest("#menu button") || $("menu").querySelector("button"); if (b) b.click(); } return; }
@@ -2823,6 +2851,9 @@ function updatePlayer(dt, t) {
     if (r.t >= 1) { P.roping = null; if (P.pos.z < RIVER_Z && !S.crossed) { S.crossed = true; save(); } }
   } else if (E5.climb || E5.hang) { climbStep(dt);
   } else if (room && room.kind === "sea") { if (E6.ride) rideStep(dt); else { P.vy = 0; P.moving = P.running = false; } // (riding his dragon, or held under the water)
+  } else if (room && room.kind === "ship") { P.vy = 0; // (on the deck: episode 9's own walking)
+  } else if (room && room.kind === "ocean") { if (E8.ride && E8.stage === "ride" && !busy()) rideStep(dt); else { P.vy = 0; P.moving = P.running = false; } // (in the boat, in the water, in the air, or riding Trinity)
+  } else if (room && room.kind === "shore" && (E7.fly || E7.stage === "boat" || E7.stage === "sea" || E7.stage === "after" || E7.stage === "vote")) { P.vy = 0; P.moving = P.running = false; // (thrown, or in the boat)
   } else {
     let ix = 0, iz = 0;
     if (!busy() && !E1.pin) { // (pinned under the deadwood's jaws: nowhere to go)
@@ -2844,6 +2875,8 @@ function updatePlayer(dt, t) {
         nx.x = clamp(nx.x, HOUSE.x - HOUSE.hw + 0.45, HOUSE.x + HOUSE.hw - 0.45); nx.z = clamp(nx.z, HOUSE.z - HOUSE.hd + 0.45, HOUSE.z + HOUSE.hd - 0.35);
         for (const b of HOUSE.blocks) { const dx = nx.x - (HOUSE.x + b.x), dz = nx.z - (HOUSE.z + b.z), d = Math.hypot(dx, dz), r = b.r + 0.35; if (d < r && d > 1e-4) { nx.x += dx / d * (r - d); nx.z += dz / d * (r - d); } }
       } else if (room.kind === "cage") { nx.x = clamp(nx.x, CAGE.x - CAGE.hw + 1.2, CAGE.x + CAGE.hw - 1.2); nx.z = clamp(nx.z, CAGE.z - CAGE.hd + 1.2, CAGE.z + CAGE.hd - 1.2);
+      } else if (room.kind === "shore") { nx.x = clamp(nx.x, SHORE.x - 90, SHORE.x + 90); nx.z = clamp(nx.z, SHORE.z - 32, SHORE.z + 120); // (the yard behind the lighthouse, down to the water)
+        if (Math.abs(nx.x - SHORE.x) < 7.4 && Math.abs(nx.z - SHORE.z) < 5.9) { if (Math.abs(P.pos.x - SHORE.x) >= 7.4) nx.x = P.pos.x; else nx.z = P.pos.z; } // (the shed)
       } else {
         const c = room.kind === "pit" ? PIT : room.kind === "visit" ? VISIT : SINK;
         const dx = nx.x - c.x, dz = nx.z - c.z, d = Math.hypot(dx, dz); if (d > c.r) { nx.x = c.x + dx / d * c.r; nx.z = c.z + dz / d * c.r; }
@@ -2888,6 +2921,7 @@ function updatePlayer(dt, t) {
   const halves = !!S.halves && S.knife === "green"; if (halves) { heldKnife.material = knifeGuard.material = knifeHalf; heldKnife.scale.y = 0.55; } // the grey hilt half
   heldKnife.visible = !hidden && !P.knives.length && !PRO.on && S.knife !== "none"; // the kid has no knife yet, nor does Geoffrey before his summon
   heldKnife2.visible = heldKnife.visible && halves; heldKnife2.material = wrapped ? knifeWrapped : knifeLit;
+  if (G.goldSword.visible) heldKnife.visible = heldGlow.visible = false; // (the sword in his right hand)
   heldGlow.visible = !wrapped && heldKnife.visible && S.knife !== "half";
   G.scarf.visible = has("Dad's scarf") && wrapped;
   G.gauntR.visible = has("Blue gauntlet") && !G.scarf.visible; // (Mom wrapped it in Dad's scarf so it wouldn't glow)
@@ -3158,7 +3192,7 @@ function tick(dt, t) {
   if (P.calm > 5 && P.hp < P.max) P.hp = Math.min(P.max, P.hp + dt * .25);
   if (S.quest === 0 && !PRO.on && !E2.on && (!S.ep1 || S.ep1 === "done")) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
   updateTimers(dt); updateKnives(dt); updateEnemies(dt, t); updateGuards(dt, t); updateWatchers(dt, t); updateMother(dt);
-  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateEp6(dt, t); updateSleep(); triggers();
+  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateEp6(dt, t); updateEp7(dt, t); updateEp8(dt, t); updateEp9(dt, t); updateSleep(); triggers();
   if (!room && S.daylight < .4 && !inTown(P.pos) && Math.random() < dt * 0.6) SFX.chirp(); // crickets at night
   if (room && room.kind !== "visit" && room.kind !== "house" && Math.random() < dt * 0.5) SFX.drip();
   if (!room && !P.roping && P.cloak <= 0 && P.safeT <= 0 && !scene2 && S.quest >= 3) for (const s of sinkholes) if (s.alive && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.3) { enterSink(s); break; }
@@ -3180,9 +3214,11 @@ function camBlock(target, want) {
 function updateCamera(dt) {
   const target = P.pos.clone(); target.y += 2.3 * player.scale.y; // (lower for the kid)
   if (E1.pin && E1.boss) target.lerp(new V3(E1.boss.pos.x, target.y + 1.6, E1.boss.pos.z), 0.4); // pinned: frame him and the jaws over him
-  const dist = room ? (room.kind === "cage" || room.kind === "sea" ? camDist + 5 : Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7)) : camDist;
+  const dist = room ? (room.kind === "cage" || room.kind === "sea" || room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" ? camDist + 5 : Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7)) : camDist;
   if (E5.hang) target.y -= 4.4;
+  if (room && room.kind === "shore" && E7.mon && E7.mon.alive && E7.mon.rise > 0.2) target.lerp(E7.mon.head.position, 0.3);
   if (room && room.kind === "cage" && (E6.stage === "tame" || E6.stage === "lore") && DRAGON) target.lerp(new V3(DRAGON.pos.x, 13, DRAGON.pos.z), 0.3);
+  if (room && room.kind === "ship" && E9.beast && (E9.awake || E9.fly) && !E9.onBack && !E9.drop) target.lerp(E9.beast.headPos, E9.fly ? 0.25 : 0.22);
   const off = new V3(-Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(dist);
   const want = target.clone().add(off); if (room && room.kind === "cage") want.y = Math.min(want.y, CAGE.h - 1.2);
   if (room && room.kind === "sea" && room.under) want.y = Math.min(want.y, -1.6); // (under the water with him)
@@ -3198,8 +3234,8 @@ const RIM_WHITE = new THREE.Color(1, 1, 1);
 function applyLight() { applySceneLight(); RIM.color.copy(scene.fog.color).lerp(RIM_WHITE, room ? 0.24 : 0.3); }
 function applySceneLight() {
   if (room) {
-    scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind === "sea" && room.under ? "under" : room.kind]); scene.fog.near = room.kind === "sea" ? (room.under ? 2 : 30) : room.kind === "cage" ? 30 : 4; scene.fog.far = room.kind === "visit" ? 26 : room.kind === "sea" ? (room.under ? 70 : 280) : room.kind === "cage" ? 210 : 40;
-    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : room.kind === "cage" || room.kind === "sea" ? .62 : .45; sun.intensity = .08;
+    scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind === "sea" && room.under ? "under" : room.fog || room.kind]); scene.fog.near = room.fogNear || (room.kind === "sea" ? (room.under ? 2 : 30) : room.kind === "shore" ? 40 : room.kind === "ocean" || room.kind === "ship" ? 50 : room.kind === "cage" ? 30 : 4); scene.fog.far = room.fogFar || (room.kind === "visit" ? 26 : room.kind === "sea" ? (room.under ? 70 : 280) : room.kind === "shore" ? 420 : room.kind === "ocean" || room.kind === "ship" ? 560 : room.kind === "cage" ? 210 : 40);
+    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : room.kind === "cage" || room.kind === "sea" ? .62 : room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" ? .85 : .45; sun.intensity = room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" ? .3 : .08;
   } else {
     const d = S.daylight;
     scene.fog.color.copy(FOG.night).lerp(FOG.day, d);
@@ -3256,7 +3292,7 @@ function hud(dt) {
     if (room && room.kind === "visit") { const left = room.visitEnd ? 0 : Math.max(0, 597 - room.t * 10.5); tn = `VISIT ENDS ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`;
       if (room.queueAt !== undefined) { const q = room.t - room.queueAt; tn = q < 1.6 ? tn : `AHEAD OF ME ${q < 3.6 ? 3 : q < 5 ? 2 : 1}`; } }
     if ($("topNote").textContent !== tn) $("topNote").textContent = tn; $("topNote").hidden = !tn; }
-  { const hv = !!(room && (room.kind === "cage" || room.kind === "sea") && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
+  { const hv = !!(room && (room.kind === "cage" || room.kind === "sea" || room.kind === "shore" || room.kind === "ocean" || room.kind === "ship") && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
     $("heads").hidden = !hv;
     if (hv && key !== E5.hudKey) { E5.hudKey = key; $("headTop").hidden = !E5.hud;
       $("headDots").innerHTML = E5.hud ? DRAGON.heads.map(h => `<span style="color:${CSS[h.col]}">${h.alive && E5.lit.has(h.col) ? "\u25c6" : "\u25c7"}</span>`).join("") : "";
@@ -3309,7 +3345,10 @@ function startGame(saved, ep1) {
   if (saved && S.visited && S.quest <= 2) return enterPit();
   if (saved && S.quest === 7) return startEp5(); // (the cage starts over)
   if (saved && S.quest === 8) return resumeEp6();
-  if (saved && S.quest >= 9) return endCard();
+  if (saved && S.quest === 9) return startEp7();
+  if (saved && S.quest === 10) return startEp8();
+  if (saved && S.quest === 11) return startEp9();
+  if (saved && S.quest >= 12) return endCard();
   if (!saved && ep1) startEp1();
   else if (!saved) introEp2();
   else toast("Welcome back.", 2);
@@ -4175,9 +4214,9 @@ function rideStep(dt) { // (instead of walking: he steers his dragon through the
   const D = DRAGON; let ix = 0, iz = 0;
   if (!busy()) { if (keys.has("w") || keys.has("arrowup")) iz += 1; if (keys.has("s") || keys.has("arrowdown")) iz -= 1; if (keys.has("d")) ix += 1; if (keys.has("a")) ix -= 1; if (keys.has("arrowleft")) camYaw += 1.9 * dt; if (keys.has("arrowright")) camYaw -= 1.9 * dt; ix += joy.x; iz -= joy.y; }
   const move = new V3(Math.sin(camYaw), 0, Math.cos(camYaw)).multiplyScalar(iz).add(new V3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(ix));
-  const len = move.length(); D.moving = len > 0.12 && E6.stage === "eels";
+  const len = move.length(); D.moving = len > 0.12 && (E6.stage === "eels" || E8.stage === "ride");
   if (D.moving) { move.divideScalar(Math.max(1, len)); D.pos.addScaledVector(move, 11 * dt); D.yaw = angleLerp(D.yaw, Math.atan2(move.x, move.z), dt * 2.2); }
-  const off = new V3(D.pos.x - SEA.x, 0, D.pos.z - SEA.z); if (off.length() > SEA.r - 12) { off.setLength(SEA.r - 12); D.pos.x = SEA.x + off.x; D.pos.z = SEA.z + off.z; }
+  const A = room && room.kind === "ocean" ? OCEAN : SEA, off = new V3(D.pos.x - A.x, 0, D.pos.z - A.z); if (off.length() > A.r - 12) { off.setLength(A.r - 12); D.pos.x = A.x + off.x; D.pos.z = A.z + off.z; }
   const ph = D.heads.find(h => h.col === "purple"); P.pos.set(ph.pos.x, ph.pos.y + 1.9, ph.pos.z); P.vy = 0; P.moving = false; P.running = false; P.yaw = D.yaw;
 }
 function seaSwing() { // one swing, all the way around: forty feet (each half its own forty feet, once he has two)
@@ -4328,7 +4367,7 @@ function voteCard6() {
 function castVote6(v) {
   clearTimeout(E6.voteT); if (menuKind === "vote6") closeMenu();
   if (E6.stage === "done") return; if (v === "b") toast("The comments said A: ride out.", 3);
-  E6.stage = "done"; later(1.2, leaveSea);
+  E6.stage = "done"; later(1.0, ep6ToEp7); // episode 7 picks up straight away
 }
 function leaveSea() { // (episode 7 picks up here: for now, back up by the lighthouse)
   E6.ride = false; E6.pull = false; E6.cleoRide = false; if (E6.leash) E6.leash.visible = false; if (E6.cleo) E6.cleo.visible = false; if (DRAGON) showDragon(false); E5.notes = []; E5.hud = false;
@@ -4349,6 +4388,848 @@ function resumeEp6() { // a saved game in the middle of episode 6 starts again i
   Object.assign(E6, { collarShown: false, chinDown: false, strapped: false, snapT: undefined, breatheBlue: false, greenLine: 0, ride: false, pull: false, cleoRide: false, kills: 0, swung: false, gateOpen: false, spawning: false, eelsAt: undefined });
   S.collar = true; S.halves = false; showGear(); startEp6();
 }
+// ---------------- episode 7: "You told me to ride out. So I went out the back of the lighthouse." ----------------
+// Behind the lighthouse, a shed, and three blue monsters (giant horned spiders): the knife halves don't even slow them down.
+// Cleo's purple glove (whatever she holds weighs nothing): she throws him and he cuts the first in half; he ropes the second
+// off her back and she breaks it; he pulls the third off the roof and Trinity catches it. Three sparks, summon seventeen: his
+// first purple, a cloak that grows out of Dad's scarf. A boat in the shed; out to the purple light; it was the throat of a sea
+// monster, ten times Trinity's size. She wins, three purple sparks come up, she grows a fourth head; Cleo's first armor; then
+// Trinity swims out to sea and looks back. The vote: follow her, or go back.
+const SHORE = { x: 8000, z: 8000 };
+const E7 = { t: 0, fired: new Set(), stage: "", built: false, spiders: [], fly: null, rope: null, boatT: 0, mon: null, voteT: 0, count: 0 };
+function makeBoat() { // a rowboat: a long hull, two seats, two oars
+  const g = new THREE.Group(), wood = lam(0x5e5248), dark = lam(0x3b342e);
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 7, 14, 1, true, Math.PI / 2, Math.PI), new THREE.MeshLambertMaterial({ color: 0x5e5248, side: THREE.DoubleSide })); hull.rotation.x = Math.PI / 2; hull.scale.set(1, 1, 0.55); g.add(hull);
+  for (const z of [-1.6, 1.8]) { const seat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.6), dark); seat.position.set(0, -0.2, z); g.add(seat); }
+  for (const sx of [-1, 1]) { const oar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.6, 5), wood); oar.position.set(sx * 1.8, -0.3, 1.2); oar.rotation.z = sx * 1.2; g.add(oar); }
+  rim(hull, 1.04); scene.add(g); return g;
+}
+function bigSpider(x, y, z) { // the shed's guards: the show's blue monsters, giant horned spiders with blue neon lines
+  const b = spiderBody(); b.g.scale.setScalar(3.4);
+  for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.55, 5), BONE); h.position.set(sx * 0.16, 1.22, 0.55); h.rotation.set(0.7, 0, sx * -0.35); b.g.add(h); }
+  const s = { b, pos: new V3(x, y, z), yaw: 0, alive: true, state: "guard", cd: 1.5, t: 0, dead: 0 }; b.g.position.copy(s.pos); return s;
+}
+function buildShore() { // the back of the lighthouse: a grey yard, the tower, a dark shed, and the sea
+  const g = new THREE.Group(), C = SHORE;
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(170, 48), lam(0x9a9ea3)); ground.rotation.x = -Math.PI / 2; ground.position.set(C.x, 0, C.z + 136); g.add(ground);
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(700, 48), lam(0x646d76)); sea.rotation.x = -Math.PI / 2; sea.position.set(C.x, -0.5, C.z - 300); g.add(sea); world.shoreSea = sea;
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(360, 1.2), basic(0xeef1f4)); foam.rotation.x = -Math.PI / 2; foam.position.set(C.x, 0.02, C.z - 34); g.add(foam);
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(4, 6.2, 50, 18), lam(0xd6d9dd)); tower.position.set(C.x - 36, 25, C.z + 34); g.add(tower); rim(tower, 1.02);
+  const cap2 = new THREE.Mesh(new THREE.CylinderGeometry(5, 4.4, 6, 12), lam(0x2c2f35)); cap2.position.set(C.x - 36, 53, C.z + 34); g.add(cap2);
+  const lamp = glow(0xfff1c0, 16); lamp.position.set(C.x - 36, 52, C.z + 34); g.add(lamp);
+  const shed = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 11), lam(0x3c3733)); shed.position.set(C.x, 4.5, C.z); g.add(shed); rim(shed, 1.01);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(8.4, 8.4, 12, 3), lam(0x2a2623)); roof.rotation.set(Math.PI / 2, 0, Math.PI / 2); roof.scale.set(1, 1, 0.5); roof.position.set(C.x, 10.6, C.z); g.add(roof);
+  world.shedDoors = [-1, 1].map(sx => { const pivot = new THREE.Group(); pivot.position.set(C.x + sx * 3.4, 0, C.z + 5.6); const d = new THREE.Mesh(new THREE.BoxGeometry(3.3, 7.6, 0.25), lam(0x2b2622)); d.position.set(-sx * 1.65, 3.8, 0); pivot.add(d); g.add(pivot); return pivot; });
+  const inside = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 7.4), basic(0x060707)); inside.position.set(C.x, 3.8, C.z + 5.52); g.add(inside);
+  scene.add(g); world.shore = g;
+  E7.boat = makeBoat(); E7.boat.position.set(C.x, 1.4, C.z + 2); E7.boat.visible = false;
+  E7.purple = glow(HEX.purple, 46); E7.purple.material.fog = false; E7.purple.position.set(C.x, 1, C.z - 420); g.add(E7.purple);
+}
+function startEp7() { // (straight on from episode 6's vote: out the back of the lighthouse)
+  if (!E7.built) { buildShore(); E7.built = true; }
+  if (!E5.built) { buildCage(); DRAGON = makeDragon(); E5.built = true; }
+  E6.cleo = E6.cleo || makeCleo();
+  room = { kind: "shore", from: holeSpot.pos.clone(), t: 0 }; setQuest(9); S.halves = true; S.collar = false; showGear();
+  Object.assign(E7, { t: 0, fired: new Set(), stage: "intro", fly: null, rope: null, boatT: 0, count: 0, carry: 0 });
+  E7.spiders.forEach(s => scene.remove(s.b.g)); E7.spiders = [bigSpider(SHORE.x + 3, 0, SHORE.z + 10), bigSpider(SHORE.x - 11, 0, SHORE.z + 9), bigSpider(SHORE.x + 1, 9.1, SHORE.z - 1)];
+  E7.spiders.forEach((s, i) => { s.home = s.pos.clone(); s.idx = i; });
+  const D = DRAGON; showDragon(true); D.pos.set(SHORE.x + 30, 0, SHORE.z + 18); D.yaw = -Math.PI / 2; D.heads.forEach(h => { h.alive = h.col !== "grey"; h.grow = 1; h.pos.copy(dragonWorld(h.rest)); h.e6want = null; });
+  E5.stage = "ep6"; E6.stage = "done"; E5.notes = []; E5.hud = false; // (the dragon belongs to episode 7's code now)
+  const c = E6.cleo; c.visible = true; c.position.set(SHORE.x + 4, 0, SHORE.z + 30); c.rotation.y = Math.PI;
+  if (!E7.glove) { E7.glove = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), basic(HEX.purple)); E7.glove.add(glow(HEX.purple, 1.2)); E7.glove.position.y = -0.5; c.userData.handL.add(E7.glove); }
+  if (!E7.plate) { E7.plate = new THREE.Mesh(cap(0.15, 0.66), basic(HEX.purple)); E7.plate.position.set(0, 1.97, 0.01); E7.plate.scale.z = 0.85; E7.plate.visible = false; c.userData.body.add(E7.plate); }
+  P.pos.set(SHORE.x, 0, SHORE.z + 32); P.vy = 0; P.yaw = Math.PI; P.hp = P.max; camYaw = Math.PI; camPitch = 0.22; snapCamera(); SFX.mood("danger");
+  world.shedDoors.forEach(d => { d.rotation.y = 0; }); E7.boat.visible = false;
+  episode(7, "You voted A: ride out", CSS.green);
+}
+const throwPlace = place("Cleo", 0, 0, () => cleoThrow(), "Get thrown at it", 5); throwPlace.inRoom = true; throwPlace.shown = () => room && room.kind === "shore" && E7.stage === "spiders" && E7.spiders[0].alive && !E7.fly;
+const ropePlace = place("The spider", 0, 0, () => ropeSpider(), "Rope it", 30); ropePlace.inRoom = true; ropePlace.shown = () => room && room.kind === "shore" && !E7.rope && ((E7.stage === "second" && E7.spiders[1].state === "onCleo") || (E7.stage === "third" && E7.spiders[2].state === "roof"));
+const boatPlace = place("The boat", 0, 0, () => intoBoat(), "Get in the boat", 6); boatPlace.inRoom = true; boatPlace.shown = () => room && room.kind === "shore" && E7.stage === "shoreline";
+function cleoThrow() { // "So she picked me up and threw me. I cut the first one in half before I landed."
+  const a = E7.spiders[0]; if (!a.alive || E7.fly) return;
+  E7.fly = { t: 0, from: P.pos.clone(), to: a.pos.clone().add(new V3(0, 0, 3)) }; playClip("ep7_09", "So she picked me up and threw me. I cut the first one in half before I landed."); SFX.jump();
+}
+function ropeSpider() { // the green rope: the kind that doesn't let go
+  const s = E7.stage === "second" ? E7.spiders[1] : E7.spiders[2]; if (!s.alive || E7.rope) return;
+  E7.rope = { t: 0, s }; SFX.rope();
+  if (!E7.ropeLine) { E7.ropeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3()]), new THREE.LineBasicMaterial({ color: HEX.green })); E7.ropeLine.frustumCulled = false; scene.add(E7.ropeLine); }
+  E7.ropeLine.visible = true;
+  if (E7.stage === "second") playClip("ep7_10", "The second one went for her back. I roped it. She broke it.");
+  else playClip("ep7_12", "The third one ran for the roof. I pulled it off.");
+}
+function killSpider(s, how) {
+  s.alive = false; s.dead = 0; s.how = how; SFX.kill(s.pos); ash(s.pos); shakeT = .45; E7.kills = (E7.kills || 0) + 1; E5.notes = [[`${E7.kills} OF 3`, CSS.blue]];
+}
+function shoreSwing() { // the knife halves fly forty feet each: they don't even slow a blue monster down
+  if (P.cd > 0) return; P.cd = 0.45; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(true); ringFx(P.pos, 40, HEX.green);
+  if (E7.spiders.some(s => s.alive && distXZ(s.pos, P.pos) < 40)) { SFX.hit(P.pos); caption("NOT A *SCRATCH*", CSS.blue, 1.8); if (!E7.saidScratch) { E7.saidScratch = true; playClip("ep7_07", "It didn't even slow them down."); } }
+}
+function intoBoat() { // out to the purple light; Trinity swims behind
+  E7.stage = "boat"; E7.boatT = 0; boatPlace.shown = () => false; E6.cleo.visible = true;
+  E7.boat.visible = true; E7.boat.position.set(SHORE.x, 0.4, SHORE.z - 38); E7.boat.rotation.set(0, 0, 0); SFX.land();
+  playClip("ep7_23", "So we rowed for it. Trinity swam behind us.");
+}
+function makeSeaMonster() { // ten times Trinity's size: a long dark neck, a white skull, a purple light in its throat, spiked coils
+  const m = { head: new THREE.Group(), segs: [], coils: [], pos: new V3(), base: new V3(), rise: 0, alive: true };
+  m.head.add(placed(DRAGON_SKULL.skull, BONE), placed(DRAGON_SKULL.skull, INKRIM, 1.05)); const jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.1); jaw.add(new THREE.Mesh(DRAGON_SKULL.jaw, BONE)); m.head.add(jaw); m.jaw = jaw;
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), basic(HEX.purple)); e.position.set(sx * 0.56, 0.2, 0.2); e.rotation.y = sx * Math.PI / 2; m.head.add(e); }
+  const throat = glow(HEX.purple, 6); throat.position.set(0, -0.9, -0.3); m.head.add(throat); m.head.scale.setScalar(3.6); scene.add(m.head);
+  for (let k = 0; k < 9; k++) { const s = new THREE.Mesh(NECK_G, HIDE), r = new THREE.Mesh(NECK_G, RIM); scene.add(s, r); m.segs.push([s, r]); }
+  for (let k = 0; k < 4; k++) { const c = new THREE.Mesh(new THREE.TorusGeometry(9 - k, 2.3 - k * 0.3, 8, 22, Math.PI), HIDE); for (let q = 0; q < 6; q++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 4), HIDE); const a = (q + 0.5) / 6 * Math.PI; sp.position.set(Math.cos(a) * (9 - k + 2), Math.sin(a) * (9 - k + 2), 0); sp.rotation.z = a - Math.PI / 2; c.add(sp); } scene.add(c); m.coils.push(c); }
+  return m;
+}
+function placeMonster(m, headAt, look) { // the neck rises out of the water to the head
+  const B = m.base, H = headAt, C = B.clone().lerp(H, 0.5); C.y = Math.max(B.y, H.y) + B.distanceTo(H) * 0.15;
+  let prev = B.clone();
+  m.segs.forEach(([s, r], k) => { const p = bez(B, C, H, (k + 1) / 9), d = p.clone().sub(prev), len = Math.max(0.01, d.length()), rad = 3 - 1.4 * (k / 8); s.position.copy(prev).add(p).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(UP, d.normalize()); s.scale.set(rad, len, rad); r.position.copy(s.position); r.quaternion.copy(s.quaternion); r.scale.set(rad + 0.14, len, rad + 0.14); prev = p; });
+  m.head.position.copy(H); m.head.lookAt(look);
+}
+function updateEp7(dt, t) {
+  if (!room || room.kind !== "shore") return;
+  E7.t += dt; const T = E7.t, cue = (k, at, fn) => { if (T >= at && !E7.fired.has(k)) { E7.fired.add(k); fn(); } };
+  const D = DRAGON, c = E6.cleo, me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z);
+  if (E7.stage === "intro") {
+    cue("i1", 0.4, () => playClip("ep7_01", "You told me to ride out. So I went out the back of the lighthouse. Nobody goes back there. Now I know why."));
+    cue("i2", 6.9, () => { playClip("ep7_02", "This is Cleo. She volunteered to come."); card("CLEO", "Volunteered to come", "#f28fae"); });
+    cue("i3", 9.8, () => { playClip("ep7_03", "And my dragon has three heads. So I named her Trinity."); card("TRINITY", "Three heads", CSS.green); });
+    cue("i4", 13.6, () => playClip("ep7_04", "Behind the lighthouse, there's a shed. Three blue monsters guard it."));
+    cue("i5", 17.9, () => { playClip("ep7_05", "Blue means strong. Any one of them could kill me."); E5.notes = [["BLUE MEANS STRONG", CSS.blue]]; });
+    cue("i6", 21.6, () => { playClip("ep7_06", "My knife is two halves. Each one flies forty feet."); E5.notes = [["ONE KNIFE · TWO HALVES", "#e9ebee"]]; });
+    cue("i7", 25.3, () => { playClip("ep7_07", "It didn't even slow them down."); E7.saidScratch = true; E5.notes = [["NOT A SCRATCH", CSS.blue]]; });
+    cue("i8", 27.4, () => { playClip("ep7_08", "Cleo owns one item. A purple glove. Whatever she holds weighs nothing."); E5.notes = [["A PURPLE GLOVE", CSS.purple], ["WHATEVER SHE HOLDS WEIGHS NOTHING", "#e9ebee"]]; });
+    cue("i9", 32.6, () => { E7.stage = "spiders"; E5.notes = []; toast(`${PRESS} ${KEY.talk} next to Cleo: she can throw you at it.`, 6); });
+  }
+  // Cleo stays near him (until the boat), turned to the spiders
+  if (c && E7.stage !== "boat" && E7.stage !== "sea" && E7.stage !== "after" && E7.stage !== "vote" && !E7.carry) {
+    const want = new V3(P.pos.x + 3, 0, P.pos.z + 1.5); if (E7.stage === "second" && E7.spiders[1].state === "onCleo") want.copy(c.position);
+    const d = want.clone().sub(c.position); d.y = 0; const moving = d.length() > 0.5; if (moving) c.position.addScaledVector(d.normalize(), Math.min(d.length(), 9 * dt));
+    c.rotation.y = angleLerp(c.rotation.y, Math.atan2(SHORE.x - c.position.x, SHORE.z - c.position.z), dt * 4); walkAnim(c, t, moving, true, dt);
+  }
+  throwPlace.pos.set(c.position.x, 0, c.position.z);
+  // the spiders
+  E7.spiders.forEach((s, i) => {
+    const g = s.b.g;
+    if (!s.alive) { s.dead += dt; g.rotation.z = Math.min(Math.PI, s.dead * 4); if (s.dead > 1.5) g.visible = false; return; }
+    g.visible = true; s.t += dt; s.cd -= dt;
+    if (s.state === "onCleo") { s.pos.set(c.position.x, 2.4, c.position.z - 1); }
+    else if (s.state === "climb") { const k = Math.min(1, (s.t - s.t0) / 2.2); s.pos.set(SHORE.x + 6.5, 9.1 * k, SHORE.z + 2); if (k >= 1) { s.state = "roof"; s.pos.set(SHORE.x + 1, 9.1, SHORE.z - 1); } }
+    else if (s.state === "fall") { s.vy -= 24 * dt; s.pos.y = Math.max(0, s.pos.y + s.vy * dt); s.pos.x += (D.pos.x - s.pos.x) * dt * 0.6; s.pos.z += (D.pos.z - s.pos.z) * dt * 0.6; }
+    else if (s.state !== "roof" && E7.stage !== "intro") { // they come at him
+      const d = distXZ(s.pos, P.pos);
+      if (d < 22 && !E7.fly) { const to = new V3(P.pos.x - s.pos.x, 0, P.pos.z - s.pos.z).normalize(); if (d > 4.5) s.pos.addScaledVector(to, 6 * dt); if (d < 5 && s.cd <= 0) { s.cd = 2.2; hurt(1); shakeT = .25; } }
+      else { const to = s.home.clone().sub(s.pos); to.y = 0; if (to.length() > 1) s.pos.addScaledVector(to.normalize(), 3 * dt); }
+    }
+    if (s.pos.y > 0 && s.state !== "roof" && s.state !== "onCleo" && s.state !== "fall" && s.state !== "climb") s.pos.y = Math.max(0, s.pos.y - dt * 12);
+    s.yaw = angleLerp(s.yaw, Math.atan2(P.pos.x - s.pos.x, P.pos.z - s.pos.z), dt * 5);
+    g.position.copy(s.pos); g.rotation.set(0, s.yaw, 0); const w = Math.sin(s.t * 12) * 0.12; s.b.legs[0].rotation.x = w; s.b.legs[1].rotation.x = -w;
+  });
+  // thrown: a high arc, and the first one in half on the way down
+  if (E7.fly) { const f = E7.fly; f.t += dt / 1.2; const k = Math.min(1, f.t); P.pos.copy(f.from).lerp(f.to, k); P.pos.y = Math.sin(k * Math.PI) * 11; P.vy = 0;
+    if (k >= 1) { E7.fly = null; P.pos.y = 0; killSpider(E7.spiders[0], "cut"); caption("CUT IN *HALF*", CSS.green, 2); later(1.8, () => { E7.stage = "second"; E7.spiders[1].state = "onCleo"; SFX.growl(E7.spiders[1].pos); toast(`It went for her back! ${PRESS} ${KEY.talk}: rope it.`, 4); }); } }
+  if (E7.rope) { const r = E7.rope, a = new V3(), s = r.s; r.t += dt; player.userData.handL.getWorldPosition(a); const pos = E7.ropeLine.geometry.attributes.position; pos.setXYZ(0, a.x, a.y, a.z); pos.setXYZ(1, s.pos.x, s.pos.y + 2, s.pos.z); pos.needsUpdate = true;
+    if (r.t > 1 && !r.done) { r.done = true;
+      if (s === E7.spiders[1]) { s.state = "guard"; s.pos.y = 0; flash(CSS.purple, .5); killSpider(s, "broke"); caption("SHE *BROKE* IT", CSS.purple, 2); later(2.6, () => playClip("ep7_11", "We never said a word. I just knew where she would be.")); later(6.4, () => { E7.stage = "third"; const t3 = E7.spiders[2]; t3.state = "climb"; t3.t0 = t3.t; toast(`It's running for the roof! ${PRESS} ${KEY.talk}: pull it off.`, 4); }); }
+      else { s.state = "fall"; s.vy = 4; E7.catchT = 0; } }
+    if (r.t > 1.4) { E7.rope = null; E7.ropeLine.visible = false; } }
+  if (E7.stage === "third" && E7.spiders[2].state === "roof") ropePlace.pos.set(E7.spiders[2].pos.x, 0, E7.spiders[2].pos.z);
+  else if (E7.stage === "second") ropePlace.pos.set(E7.spiders[1].pos.x, 0, E7.spiders[1].pos.z);
+  if (E7.catchT !== undefined && E7.catchT >= 0) { E7.catchT += dt; const s = E7.spiders[2];
+    if (E7.catchT > 0.9 && s.alive) { killSpider(s, "trinity"); playClip("ep7_13", "Trinity caught it. All three heads."); later(2.6, ep7Sparks); E7.catchT = -1; } }
+  // the dragon (on land, then swimming behind the boat)
+  updateTrinity7(dt, t, me);
+  if (E7.stage === "shoreline" || E7.carry) { // Cleo carries the boat to the water with one hand
+    if (E7.carry < 1) { E7.carry = Math.min(1, E7.carry + dt / 3.4); const from = new V3(SHORE.x, 0, SHORE.z + 8), to = new V3(SHORE.x + 3, 0, SHORE.z - 32); c.position.copy(from.lerp(to, smooth(E7.carry))); c.rotation.y = Math.PI; walkAnim(c, t, E7.carry < 1, false, dt); E7.boat.position.set(c.position.x, 4.4, c.position.z); E7.boat.rotation.set(0, 0, 0); }
+    boatPlace.pos.set(SHORE.x + 3, 0, SHORE.z - 32);
+  }
+  if (E7.stage === "boat" || E7.stage === "sea" || E7.stage === "after" || E7.stage === "vote") updateBoat7(dt, t);
+}
+function ep7Sparks() { // "Dead monsters drop sparks." Theirs too: summon seventeen
+  E7.stage = "sparks"; E5.notes = [];
+  playClip("ep7_14", "Dead monsters drop sparks. Three sparks make one summon.");
+  later(4.2, () => playClip("ep7_15", "We had one each. They gave me theirs."));
+  later(7.3, () => { playClip("ep7_16", "Here, take them. You summon better than all of us.", "Cleo"); give("blue", 3); picked("+3 BLUE", CSS.blue); SFX.spark("blue"); });
+  later(10.4, () => toast(`${PRESS} ${KEY.summon}: summon.`, 4));
+}
+function ep7Cloak() { // "Summon seventeen. Oh my god. My first purple. A cloak. It grew right out of my dad's scarf."
+  playClip("ep7_17", "Summon seventeen. Oh my god. My first purple."); E5.notes = [["SUMMON 17", "#e9ebee"]];
+  later(5.3, () => { playClip("ep7_18", "A cloak. It grew right out of my dad's scarf."); E5.notes = [["A CLOAK", CSS.purple], ["IT GREW OUT OF MY DAD'S SCARF", "#e9ebee"]]; showGear(); });
+  later(8.6, () => { E5.notes = []; toast(`${PRESS} ${KEY.cloak}: pull it over your head.`, 5); E7.waitCloak = true; });
+}
+function ep7Cloaked() { // "I pulled it over my head and I was gone. It only lasts a few seconds."
+  E7.waitCloak = false; playClip("ep7_19", "I pulled it over my head, and I was gone. It only lasts a few seconds.");
+  for (let i = 0; i < 3; i++) later(1 + i, () => { E5.notes = [["INVISIBLE", CSS.purple], [String(3 - i), "#e9ebee"]]; });
+  later(4.2, () => { E5.notes = []; playClip("ep7_20", "The shed was ours now."); E7.doors = true; SFX.cell(); });
+  later(6.4, () => { playClip("ep7_21", "Inside, there was a boat. Cleo carried it to the water with one hand."); E7.boat.visible = true; E7.stage = "shoreline"; E7.carry = 0.001; });
+  later(11, () => { playClip("ep7_22", "Far out on the water, there's a purple light. We've all wanted to know what it is."); camYaw = Math.PI; });
+}
+function updateTrinity7(dt, t, me) {
+  const D = DRAGON; if (!D) return;
+  const swim = E7.stage === "boat" || E7.stage === "sea" || E7.stage === "after" || E7.stage === "vote";
+  if (E7.doors) world.shedDoors.forEach((d, i) => { d.rotation.y += ((i ? -1 : 1) * 1.7 - d.rotation.y) * Math.min(1, dt * 2); });
+  D.g.position.copy(D.pos); D.g.rotation.y = D.yaw; D.shadow.visible = !swim; D.shadow.position.set(D.pos.x, 0.06, D.pos.z);
+  const fwd = new V3(Math.sin(D.yaw), 0, Math.cos(D.yaw)), right = new V3(fwd.z, 0, -fwd.x), s3 = E7.spiders[2];
+  for (const h of D.heads) {
+    const B = dragonWorld(h.base);
+    if (!h.alive) { h.head.visible = false; h.stump.visible = false; h.segs.forEach(([a, b]) => { a.visible = b.visible = false; }); h.joints.forEach(j => { j.visible = false; }); h.beam.visible = false; continue; }
+    h.head.visible = true; h.stump.visible = false; if (h.grow < 1) h.grow = Math.min(1, h.grow + dt / 2);
+    const restW = dragonWorld(h.rest).add(new V3(Math.sin(t * 0.9 + h.side * 2) * 1.2, Math.sin(t * 1.3 + h.side) * 0.9, 0));
+    let want = restW, look = me, fast = 3, jaw = 0.12;
+    if (E7.catchT > 0 && s3) { want = s3.pos.clone().add(new V3(0, 2, 0)); look = s3.pos; fast = 8; jaw = 0.8; }
+    if (E7.mon && E7.mon.bite && h.col !== "grey") { want = E7.mon.biteAt.clone().addScaledVector(right, h.side * 3); look = E7.mon.biteAt; fast = 6; jaw = 0.75; }
+    if (E7.nose && h.col === "green") { want = me.clone().add(new V3(1.2, -0.5, -3.4)); look = me; fast = 3; jaw = 0; }
+    h.pos.lerp(want, 1 - Math.exp(-dt * fast)); drawNeck(h, B, h.pos, 7);
+    h.head.position.copy(h.pos); h.head.lookAt(look); h.head.scale.setScalar(1.15 * (0.3 + 0.7 * smooth(h.grow))); h.jaw.rotation.x += (jaw - h.jaw.rotation.x) * Math.min(1, dt * 10);
+    h.beam.visible = false; h.segs.forEach(([a, b]) => { a.visible = b.visible = true; });
+  }
+}
+function updateBoat7(dt, t) { // the boat, the rough water, the sea monster, and Trinity
+  E7.boatT += dt; const T = E7.boatT, bc = (k, at, fn) => { if (T >= at && !E7.fired.has(k)) { E7.fired.add(k); fn(); } };
+  const boat = E7.boat, D = DRAGON, c = E6.cleo, rough = T > 9 && T < 46 ? 1 : 0;
+  if (T < 9) boat.position.z -= dt * 7; // Cleo rows out toward the light
+  boat.position.y = 0.4 + Math.sin(t * (rough ? 3.4 : 1.6)) * (rough ? 0.7 : 0.15); boat.rotation.z = Math.sin(t * 2.6) * (rough ? 0.2 : 0.04); boat.rotation.x = Math.sin(t * 1.9) * (rough ? 0.12 : 0.02);
+  P.pos.set(boat.position.x, boat.position.y + 0.3, boat.position.z - 1.8); P.vy = 0; P.yaw = Math.PI; P.moving = false;
+  c.visible = true; c.position.set(boat.position.x, boat.position.y + 0.2, boat.position.z + 1.6); c.rotation.y = 0; c.userData.armL.rotation.x = c.userData.armR.rotation.x = -0.9 + Math.sin(t * 3) * 0.5; // rowing
+  const mon = E7.mon;
+  if (!E7.trinityLock) { D.pos.set(boat.position.x + 6, -5.5, boat.position.z + 22); D.yaw = Math.PI; }
+  bc("b1", 4.6, () => { playClip("ep7_24", "Then the water turned rough. And the light came up to meet us."); room.fog = "rough"; });
+  bc("b2", 9.4, () => { E7.mon = makeSeaMonster(); E7.mon.base.set(boat.position.x - 4, -2, boat.position.z - 46); E7.mon.rise = 0; E7.purple.visible = false; SFX.rumble(); playClip("ep7_25", "It was never a light. It was the throat of a sea monster."); card("SEA MONSTER", "Ten times her size", CSS.purple); E7.stage = "sea"; });
+  bc("b3", 13, () => { playClip("ep7_26", "We were in a rowboat. We couldn't fight it. All we could do was hold on."); E5.notes = [["HOLD ON", "#ff6b6b"]]; });
+  bc("b4", 17.6, () => { playClip("ep7_27", "Trinity could. She hit it from the side, with all three heads."); E5.notes = [["TRINITY", CSS.green]]; E7.trinityLock = true; E7.ram = 0; });
+  bc("b5", 22.4, () => { playClip("ep7_28", "It was ten times her size. It wrapped around her and pulled. It dragged her under. The water went black."); E5.notes = [["10x HER SIZE", CSS.purple]]; E7.under = 0; });
+  bc("b6", 30.2, () => { playClip("ep7_29", "I counted to ten. Nothing."); E7.count = 0.001; });
+  bc("b7", 33, () => { playClip("ep7_30", "Then she came up with its neck in all three mouths."); E7.count = 0; E5.notes = []; E7.surface = 0; room.fog = "rough"; room.fogNear = room.fogFar = undefined; });
+  bc("b8", 36.5, () => { playClip("ep7_31", "The green head held it. The purple head poisoned it. The blue head tore it open."); E5.notes = [["GREEN · HELD IT", CSS.green]]; later(1.6, () => { E5.notes = [["PURPLE · POISONED IT", CSS.purple]]; }); later(3.1, () => { E5.notes = [["BLUE · TORE IT OPEN", CSS.blue]]; }); });
+  bc("b9", 41.4, () => { playClip("ep7_32", "She didn't stop until it stopped moving."); E7.crumble = 0; });
+  bc("b10", 44.2, () => { playClip("ep7_33", "Then she swam back to the boat, and put her nose under my hand."); E5.notes = []; E7.back = 0; room.fog = null; });
+  bc("b11", 48.2, () => { playClip("ep7_34", "Three purple sparks came up out of the water. And Trinity grew a fourth head."); E7.stage = "after"; give("purple", 3); picked("+3 PURPLE", CSS.purple); later(2.6, () => { addDragonHead("grey"); card("A 4TH HEAD", "Grey", "#c6c8cd"); }); });
+  bc("b12", 53.6, () => { playClip("ep7_35", "I gave the sparks to Cleo. All she ever had was a glove. I told her, your turn."); S.sparks.purple = Math.max(0, S.sparks.purple - 3); });
+  bc("b13", 59.4, () => { playClip("ep7_36", "A purple chest plate. Her first armor."); flash(CSS.purple, .5); E7.plate.visible = true; card("PURPLE", "Chestplate. Her first armor", CSS.purple); });
+  bc("b14", 62.4, () => { playClip("ep7_37", "Then Trinity turned away from shore and started swimming. She looked back at us. She's leading us somewhere."); E7.leave = 0; });
+  bc("b15", 68.8, () => { playClip("ep7_38", "A. Follow Trinity out into the open sea."); E5.notes = [["A · FOLLOW TRINITY", "#e9ebee"], ["OUT INTO THE OPEN SEA", "#e9ebee"]]; });
+  bc("b16", 72.2, () => { playClip("ep7_39", "B. Go back to shore with everything we just won."); E5.notes = [["B · GO BACK TO SHORE", "#e9ebee"], ["WITH EVERYTHING WE JUST WON", "#e9ebee"]]; });
+  bc("b17", 75.9, () => { playClip("ep7_40", "Do we follow her or go back? Comment A or B."); E5.notes = []; E7.stage = "vote"; voteCard7(); });
+  // the monster's moves
+  if (mon) {
+    if (mon.rise < 1) mon.rise = Math.min(1, mon.rise + dt / 2.2);
+    let head = mon.base.clone().add(new V3(0, 6 + 30 * smooth(mon.rise), 8));
+    if (T > 13 && T < 17.6) head.lerp(new V3(boat.position.x, 9, boat.position.z - 6), 0.35 + Math.sin(t * 2) * 0.1); // it lunges at the boat
+    if (E7.ram !== undefined && E7.ram >= 0 && E7.ram < 1.2) { E7.ram += dt; const k = Math.min(1, E7.ram / 1.2); D.pos.lerp(mon.base.clone().add(new V3(12, -5.5, 4)), k * 0.2); D.yaw = angleLerp(D.yaw, Math.atan2(mon.base.x - D.pos.x, mon.base.z - D.pos.z), dt * 3); }
+    if (E7.under !== undefined && E7.under >= 0) { E7.under += dt; const k = smooth(Math.min(1, (E7.under - 3) / 2.5)); D.pos.y = -5.5 - 40 * k; mon.base.y = -2 - 40 * k; head.y -= 40 * k; if (k >= 1) { room.fog = "black"; room.fogNear = 1; room.fogFar = 16; } }
+    if (E7.surface !== undefined && E7.surface >= 0) { E7.under = -1; E7.surface += dt; const k = smooth(Math.min(1, E7.surface / 2)); D.pos.y = -45.5 + 40 * k; mon.base.y = -2; head = mon.base.clone().add(new V3(8, 1.5 + (1 - k) * -20, 10)); mon.bite = k > 0.5; mon.biteAt = head.clone().add(new V3(-4, 1, -6)); }
+    if (E7.crumble !== undefined && E7.crumble >= 0) { E7.crumble += dt; if (E7.crumble > 2 && mon.alive) { mon.alive = false; mon.bite = false; ash(mon.head.position); ash(mon.base); SFX.kill(mon.head.position); scene.remove(mon.head); mon.segs.forEach(([a, b]) => scene.remove(a, b)); mon.coils.forEach(cl => scene.remove(cl)); } }
+    if (mon.alive) { placeMonster(mon, head, new V3(boat.position.x, 2, boat.position.z)); mon.coils.forEach((cl, i) => { cl.position.set(mon.base.x + (i - 1.5) * 16, mon.base.y + 1, mon.base.z - 14 - i * 6 + Math.sin(t + i) * 1.5); cl.rotation.y = 0.4 * i; }); }
+  }
+  if (E7.count > 0) { E7.count += dt; const n = Math.min(10, Math.floor(E7.count / 0.09) + 1); E5.notes = [[String(n), "#e9ebee"]]; }
+  if (E7.back !== undefined && E7.back >= 0) { E7.back += dt; D.pos.lerp(new V3(boat.position.x + 8, -5.5, boat.position.z - 4), Math.min(1, dt * 0.8)); D.yaw = angleLerp(D.yaw, Math.atan2(boat.position.x - D.pos.x, boat.position.z - D.pos.z), dt * 2); E7.nose = E7.back > 1.5 && E7.back < 7; }
+  if (E7.leave !== undefined && E7.leave >= 0) { E7.leave += dt; E7.nose = false; D.yaw = angleLerp(D.yaw, Math.PI, dt * 1.2); if (E7.leave > 1.5) D.pos.z -= dt * 4; }
+  camPitch += (0.28 - camPitch) * Math.min(1, dt);
+}
+function addDragonHead(col) { // Trinity grows a head (her fourth comes in grey, its eye not lit yet)
+  const D = DRAGON; if (D.heads.some(h => h.col === col)) { const h = D.heads.find(x => x.col === col); h.alive = true; h.grow = 0; return; }
+  const h = { col, side: -2, alive: true, grow: 0, strike: 0, cd: 3, lure: null, segs: [], joints: [], pos: new V3(), aim: null, bitP: false, endPos: null };
+  h.base = new V3(-3.4, 9.8, 4.6); h.rest = new V3(-27, 18, 4);
+  for (let k = 0; k < 7; k++) { const s = new THREE.Mesh(NECK_G, HIDE), r = new THREE.Mesh(NECK_G, RIM); scene.add(s, r); h.segs.push([s, r]); }
+  for (let k = 0; k < 8; k++) { const j = new THREE.Mesh(JOINT_G, HIDE); scene.add(j); h.joints.push(j); }
+  const head = new THREE.Group(); head.add(placed(DRAGON_SKULL.skull, BONE), placed(DRAGON_SKULL.skull, INKRIM, 1.05));
+  const em = basic(0x6d7076); for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), em); e.position.set(sx * 0.56, 0.2, 0.2); e.rotation.y = sx * Math.PI / 2; head.add(e); }
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.1); jaw.add(new THREE.Mesh(DRAGON_SKULL.jaw, BONE)); head.add(jaw);
+  head.scale.setScalar(0.4); scene.add(head); h.head = head; h.jaw = jaw;
+  h.stump = glow(0x9aa0a8, 2.4); h.stump.visible = false; scene.add(h.stump);
+  h.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.4, 1, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })); h.beam.visible = false; scene.add(h.beam);
+  h.pos.copy(dragonWorld(h.rest)); D.heads.push(h);
+}
+function voteCard7() {
+  menuOpen = true; menuKind = "vote7";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do we follow her or go back?</h2>
+    <div class="pausebtns"><button class="btn" data-vote7="a">A: Follow Trinity. Out into the open sea. She knows the way.</button>
+    <button class="btn" data-vote7="b">B: Go back. To shore. With our new gear.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said A.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E7.voteT); E7.voteT = setTimeout(() => castVote7("a"), 14000);
+}
+function castVote7(v) {
+  clearTimeout(E7.voteT); if (menuKind === "vote7") closeMenu();
+  if (E7.stage === "done") return; if (v === "b") toast("The comments said A: follow Trinity.", 3);
+  E7.stage = "done"; later(1.0, ep7ToEp8); // episode 8 picks up straight away, a mile out
+}
+function leaveShore() { // (episode 8 picks up here: for now, back by the lighthouse)
+  if (E6.cleo) E6.cleo.visible = false; if (DRAGON) showDragon(false); E7.boat.visible = false; E5.notes = []; E6.stage = "done";
+  E7.spiders.forEach(s => { s.b.g.visible = false; });
+  room = null; P.pos.set(LIGHTHOUSE.x + 6, 0, LIGHTHOUSE.z + 8); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); SFX.mood("calm");
+  setQuest(10); endCard();
+}
+function shoreHint() {
+  const st = E7.stage;
+  if (st === "spiders") return `They're blue: the knife does nothing. ${PRESS} ${KEY.talk} next to Cleo: she throws you at it.`;
+  if (st === "second") return `It went for her back. ${PRESS} ${KEY.talk}: rope it.`;
+  if (st === "third") return E7.spiders[2].state === "roof" ? `It's on the roof. ${PRESS} ${KEY.talk}: pull it off.` : "The third one ran for the roof.";
+  if (st === "sparks") return E7.waitCloak ? `${PRESS} ${KEY.cloak}: pull it over your head.` : `Three sparks. ${PRESS} ${KEY.summon}: summon.`;
+  if (st === "shoreline") return `${PRESS} ${KEY.talk} at the water: get in the boat.`;
+  if (st === "boat" || st === "sea") return "All we could do was hold on.";
+  return "Behind the lighthouse.";
+}
+function ep6ToEp7() { // straight from episode 6's vote out the back of the lighthouse
+  E6.ride = false; E6.pull = false; E6.cleoRide = false; if (E6.leash) E6.leash.visible = false; for (const e of E6.eels) { e.alive = false; e.g.visible = false; }
+  startEp7();
+}
+// ---------------- episode 8: "You told me to follow Trinity, so now we're a mile out to sea and the sky is full of blue monsters." ----------------
+// Blue fliers come out of the cloud and hold at sixty feet (the knife halves fly forty). One breaks its beak on Cleo's new
+// chestplate; Trinity's blue head lights up and her other mouths take the ones that dive for it: three sparks. The big purple
+// one breaks the boat in half and carries Cleo up into the cloud. Summon eighteen in the water: a blue helm, and the cloud is
+// glass. Up Trinity's neck, thrown, cloak shut, above the cloud a moon; he cuts its wing, Cleo throws it down to all four heads;
+// the green head's shield catches them; one purple spark. They ride her. The ship that never sank, something asleep on it; a gold
+// light far behind; the grey head stops a diving bird. The vote: kill it or tame it.
+const OCEAN = { x: 9000, z: 9000, r: 300 };
+const E8 = { t: 0, fired: new Set(), stage: "", built: false, birds: [], big: null, voteT: 0, fly: null, fall: null };
+function makeBird(col, k) { // a blue monster: a dark body, two long wings, a white beak, its rank's glow
+  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), HIDE); body.scale.set(0.7, 0.55, 1.5); g.add(body); rim(body, 1.07);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.1, 6), BONE); beak.rotation.x = Math.PI / 2; beak.position.z = 1.9; g.add(beak);
+  const wings = [-1, 1].map(sx => { const w = new THREE.Group(); const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.3), new THREE.MeshLambertMaterial({ color: 0x15171b, side: THREE.DoubleSide })); m.position.x = sx * 1.7; m.rotation.x = -Math.PI / 2; w.add(m); g.add(w); return w; });
+  const gl = glow(HEX[col], 3.4); gl.position.y = 0.2; g.add(gl);
+  g.scale.setScalar(k); scene.add(g); return { g, wings, beak, col, pos: new V3(), alive: true, a: Math.random() * 6, h: 26 + Math.random() * 8, state: "circle", t: 0, dead: 0 };
+}
+function buildOcean() {
+  const g = new THREE.Group(), C = OCEAN;
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(900, 48), lam(0x58616a)); sea.rotation.x = -Math.PI / 2; sea.position.set(C.x, -0.5, C.z); g.add(sea);
+  world.cloud = new THREE.Mesh(new THREE.CircleGeometry(700, 40), new THREE.MeshBasicMaterial({ color: 0xd9dde3, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })); world.cloud.rotation.x = -Math.PI / 2; world.cloud.position.set(C.x, 48, C.z); g.add(world.cloud);
+  E8.moon = glow(0xffffff, 70); E8.moon.material.fog = false; E8.moon.position.set(C.x + 60, 150, C.z - 260); g.add(E8.moon);
+  E8.moonDisc = moonSprite(54); E8.moonDisc.position.copy(E8.moon.position); g.add(E8.moonDisc);
+  const ship = new THREE.Group(); const hull = new THREE.Mesh(new THREE.BoxGeometry(18, 10, 62), lam(0x26292e)); hull.position.y = 3; ship.add(hull); rim(hull, 1.02);
+  for (const z of [-18, 18]) { const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 40, 6), lam(0x2c2f34)); mast.position.set(0, 26, z); ship.add(mast); const sail = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshLambertMaterial({ color: 0x8c9096, side: THREE.DoubleSide })); sail.position.set(0, 32, z + 0.6); ship.add(sail); }
+  const beast = new THREE.Mesh(new THREE.SphereGeometry(7, 14, 10), HIDE); beast.scale.set(1, 0.6, 1.8); beast.position.set(0, 11, 4); ship.add(beast); // something asleep on it
+  for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(14, 9), new THREE.MeshLambertMaterial({ color: 0x3a2a4a, side: THREE.DoubleSide })); w.position.set(sx * 6, 12, 4); w.rotation.set(-Math.PI / 2, 0, sx * 0.4); ship.add(w); }
+  ship.position.set(C.x + 30, -0.5, C.z - 520); ship.visible = false; g.add(ship); world.ship = ship;
+  world.goldBeam = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 260, 16, 1, true), new THREE.MeshBasicMaterial({ color: HEX.gold, transparent: true, opacity: 0.85, depthWrite: false, fog: false })); world.goldBeam.position.set(C.x - 60, 130, C.z - 900); world.goldBeam.visible = false; g.add(world.goldBeam);
+  scene.add(g); world.ocean = g;
+}
+function startEp8() { // (straight on from episode 7's vote, a mile out)
+  if (!E8.built) { buildOcean(); E8.built = true; }
+  if (!E5.built) { buildCage(); DRAGON = makeDragon(); E5.built = true; }
+  E6.cleo = E6.cleo || makeCleo(); if (!E7.boat) E7.boat = makeBoat();
+  if (!E7.plate) { E7.plate = new THREE.Mesh(cap(0.15, 0.66), basic(HEX.purple)); E7.plate.position.set(0, 1.97, 0.01); E7.plate.scale.z = 0.85; E6.cleo.userData.body.add(E7.plate); }
+  E7.plate.visible = true;
+  room = { kind: "ocean", from: holeSpot.pos.clone(), t: 0 }; setQuest(10);
+  Object.assign(E8, { t: 0, fired: new Set(), stage: "open", fly: null, fall: null, carry: false, ride: false });
+  E8.birds.forEach(b => scene.remove(b.g)); E8.birds = []; for (let i = 0; i < 7; i++) { const b = makeBird("blue", 1); b.state = "high"; b.pos.set(OCEAN.x + Math.cos(i) * 40, 60, OCEAN.z + Math.sin(i) * 40); E8.birds.push(b); }
+  if (E8.big) scene.remove(E8.big.g); E8.big = makeBird("purple", 3.2); E8.big.state = "high"; E8.big.pos.set(OCEAN.x, 70, OCEAN.z - 30);
+  if (!S.items.includes("Purple cloak")) S.items.push("Purple cloak"); S.halves = true; showGear();
+  const D = DRAGON; showDragon(true); addDragonHead("grey"); D.heads.forEach(h => { h.alive = true; h.grow = 1; });
+  D.pos.set(OCEAN.x + 4, -5.5, OCEAN.z - 30); D.yaw = Math.PI; D.heads.forEach(h => h.pos.copy(dragonWorld(h.rest)));
+  E5.stage = "ep6"; E6.stage = "done"; E7.stage = "done"; E5.notes = []; E5.hud = false;
+  const boat = E7.boat; boat.visible = true; boat.position.set(OCEAN.x, 0.4, OCEAN.z); boat.rotation.set(0, 0, 0);
+  world.cloud.material.opacity = 0.88; world.ship.visible = false; world.goldBeam.visible = false;
+  if (E8.halves) E8.halves.forEach(h => { h.visible = false; });
+  P.hp = P.max; camYaw = Math.PI; camPitch = 0.3; SFX.mood("danger");
+  episode(8, "You voted A: follow Trinity", CSS.green);
+}
+const neckPlace8 = place("Trinity's neck", 0, 0, () => neckThrow8(), "Run up her neck", 12); neckPlace8.inRoom = true; neckPlace8.shown = () => room && room.kind === "ocean" && E8.stage === "neck";
+function neckThrow8() { // "I ran up Trinity's neck and she threw me."
+  if (E8.fly) return; E8.stage = "thrown"; playClip("ep8_19", "I ran up Trinity's neck, and she threw me."); SFX.jump();
+  E8.fly = { t: 0, from: P.pos.clone(), to: E8.big.pos.clone().add(new V3(0, -2, 4)) };
+  later(2.4, () => toast(`${PRESS} ${KEY.cloak}: pull your cloak shut.`, 3));
+}
+function wingCut8() { // "I cut its wing."
+  if (E8.stage !== "wing") return; E8.stage = "falling"; const b = E8.big; b.wings[1].visible = false; SFX.kill(b.pos); ash(b.pos); shakeT = .4;
+  playClip("ep8_23", "I cut its wing."); caption("I CUT ITS *WING*", CSS.purple, 1.6);
+  later(1.3, () => playClip("ep8_24", "Cleo got one hand on its neck."));
+  later(3.4, () => playClip("ep8_25", "Whatever she holds weighs nothing."));
+  later(5.5, () => { playClip("ep8_26", "So she threw it down to Trinity. All four heads."); E8.carry = false; b.state = "drop"; b.vy = 0; E8.hover = P.pos.clone(); E8.fly = null; }); // (she throws it down; they hang there a moment)
+  later(9.6, () => { playClip("ep8_27", "Then we fell. The green head caught us."); E8.hover = null; E8.fall = { t: 0, from: P.pos.clone() }; });
+}
+function ocean8Swing() {
+  if (P.cd > 0) return; P.cd = 0.45; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(true);
+  if (E8.stage === "wing" || (E8.fly && E8.fly.t > 0.85)) { if (E8.stage !== "wing") E8.stage = "wing"; return wingCut8(); }
+  ringFx(P.pos, 40, HEX.green); if (E8.birds.some(b => b.alive && b.state === "circle")) caption("THEY STAYED AT *60*", CSS.blue, 1.8);
+}
+function updateEp8(dt, t) {
+  if (!room || room.kind !== "ocean") return;
+  E8.t += dt; const T = E8.t, cue = (k, at, fn) => { if (T >= at && !E8.fired.has(k)) { E8.fired.add(k); fn(); } };
+  const D = DRAGON, c = E6.cleo, boat = E7.boat, me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z);
+  if (E8.stage === "open") {
+    cue("o1", 0.4, () => playClip("ep8_01", "You told me to follow Trinity, so now we're a mile out to sea, and the sky is full of blue monsters."));
+    cue("o2", 6.6, () => { playClip("ep8_02", "This is Trinity, my dragon. She just grew a fourth head and swam for the open sea."); card("TRINITY", "Four heads", CSS.green); });
+    cue("o3", 11.8, () => { playClip("ep8_03", "They came out of the cloud. I never saw one until it hit."); E8.birds.forEach(b => { b.state = "circle"; }); });
+    cue("o4", 15.6, () => { playClip("ep8_04", "My knife is two halves. Each one flies forty feet."); E5.notes = [["MY REACH: 40 FEET", "#9fd0ff"]]; });
+    cue("o5", 19.2, () => { playClip("ep8_05", "They stayed at sixty."); E5.notes = [["THEY STAYED AT 60", CSS.blue]]; });
+    cue("o6", 21, () => { playClip("ep8_06", "One of them hit Cleo in the back. Its beak broke on her new chest plate."); E8.birds[0].state = "diveCleo"; E8.birds[0].t = 0; E5.notes = [["PURPLE CHESTPLATE", CSS.purple]]; });
+    cue("o7", 25.6, () => { playClip("ep8_07", "Trinity can't fly, so her blue head lit up."); E8.blueLit = true; E5.notes = [["BLUE HEAD · LIGHTS UP", CSS.blue]]; });
+    cue("o8", 29.4, () => { playClip("ep8_08", "Half of them dove for the light, straight into her other mouths."); E8.birds.slice(1, 4).forEach(b => { b.state = "diveBlue"; b.t = 0; }); });
+    cue("o9", 33, () => { playClip("ep8_09", "Three of them left sparks."); give("blue", 3); picked("+3 BLUE", CSS.blue); SFX.spark("blue"); E8.blueLit = false; E5.notes = []; });
+    cue("o10", 35, () => { playClip("ep8_10", "Then the big one came down. It was purple."); E8.big.state = "down"; E8.big.t = 0; card("PURPLE", "The big one", CSS.purple); });
+    cue("o11", 38.4, () => { playClip("ep8_11", "It broke our boat in half. And it took Cleo up into the cloud."); breakBoat8(); E8.carry = true; shakeT = .6; SFX.kill(boat.position); });
+    cue("o12", 44.4, () => { playClip("ep8_12", "Gone. I couldn't see her. I couldn't see anything."); E5.notes = [["GONE", "#ff6b6b"]]; });
+    cue("o13", 48.6, () => { playClip("ep8_13", "Three sparks make one summon. So I summoned right there in the water."); E8.stage = "summon"; E5.notes = [["3 SPARKS = 1 SUMMON", "#e9ebee"]]; toast(`${PRESS} ${KEY.summon}: summon right there in the water.`, 5); });
+  }
+  // where he is: in the boat, in the water, thrown, falling, or riding her
+  if (E8.ride) { const ph = D.heads.find(h => h.col === "purple"); P.pos.set(ph.pos.x, ph.pos.y + 1.9, ph.pos.z); c.visible = true; c.position.set(ph.pos.x + 1.5, ph.pos.y + 1.9, ph.pos.z); c.rotation.y = D.yaw; }
+  else if (E8.hover) { P.pos.copy(E8.hover); P.vy = 0; c.visible = true; c.position.copy(P.pos).add(new V3(1.4, 0, 0)); }
+  else if (E8.fly) { const f = E8.fly; f.t += dt / 3; const k = Math.min(1, f.t); P.pos.copy(f.from).lerp(f.to, k); P.pos.y = f.from.y + (f.to.y - f.from.y) * smooth(k) + Math.sin(k * Math.PI) * 8; P.vy = 0;
+    if (k >= 1 && E8.stage === "thrown") { E8.stage = "wing"; toast(`${PRESS} ${KEY.spin}: cut its wing.`, 3); } if (E8.stage === "wing" || E8.stage === "falling") { P.pos.copy(E8.big.pos).add(new V3(0, 1.5, -2)); } }
+  else if (E8.fall) { const f = E8.fall; f.t += dt / 2.6; const k = Math.min(1, f.t); P.pos.copy(f.from).lerp(new V3(D.pos.x + 6, 2, D.pos.z + 4), smooth(k)); P.pos.y = f.from.y + (2 - f.from.y) * (k * k); E6.shieldMesh = E6.shieldMesh || new THREE.Mesh(new THREE.SphereGeometry(4.2, 20, 14), new THREE.MeshBasicMaterial({ color: HEX.green, transparent: true, opacity: 0.18, depthWrite: false })); if (!E6.shieldMesh.parent) scene.add(E6.shieldMesh); E6.shieldMesh.visible = k > 0.75; E6.shieldMesh.position.copy(P.pos).add(new V3(0, 1.4, 0)); c.position.copy(P.pos).add(new V3(1.4, 0, 0)); c.visible = true;
+    if (k >= 1 && !E8.fired.has("caught")) { E8.fired.add("caught"); E8.fall = null; later(0.2, () => { playClip("ep8_28", "It left one spark. Purple. I need two more."); give("purple", 1); picked("+1 PURPLE", CSS.purple); E5.notes = [["1 OF 3 SPARKS", CSS.purple]]; }); later(3.8, ride8); } }
+  else if (E8.stage === "open" && !E8.broken) { P.pos.set(boat.position.x, boat.position.y + 0.3, boat.position.z - 1.8); c.visible = true; c.position.set(boat.position.x, boat.position.y + 0.2, boat.position.z + 1.6); c.rotation.y = 0; }
+  else { P.pos.y = -0.7; } // treading water
+  if (E8.carry) { c.visible = true; c.position.copy(E8.big.pos).add(new V3(0, -4.5, 0)); }
+  if (!E8.broken) { boat.position.z -= dt * 2; boat.position.y = 0.4 + Math.sin(t * 1.6) * 0.15; boat.rotation.z = Math.sin(t * 2.2) * 0.05; }
+  if (E8.halvesV) E8.halves.forEach((h, i) => { h.position.x += (i ? 1 : -1) * dt * 1.2; h.rotation.z += (i ? 1 : -1) * dt * 0.1; });
+  if (!E8.ride) { D.pos.lerp(new V3(boat.position.x + 10, -5.5, boat.position.z - 26), Math.min(1, dt * 0.5)); D.yaw = angleLerp(D.yaw, Math.PI, dt * 2); }
+  updateBirds8(dt, t, me); updateTrinity8(dt, t, me);
+  if (E8.helm) world.cloud.material.opacity += (0.22 - world.cloud.material.opacity) * Math.min(1, dt * 1.5);
+  room.fog = P.pos.y > 50 ? "moon" : null; // above the cloud: a pale sky, and a moon
+}
+function breakBoat8() { // the purple one breaks the boat in half
+  const boat = E7.boat; E8.broken = true; boat.visible = false;
+  if (!E8.halves) E8.halves = [0, 1].map(() => { const h = boat.clone(); h.scale.z = 0.5; scene.add(h); return h; });
+  E8.halves.forEach((h, i) => { h.visible = true; h.position.copy(boat.position).add(new V3(0, 0, i ? -1.8 : 1.8)); h.rotation.set(0, 0, (i ? 1 : -1) * 0.4); }); E8.halvesV = true;
+}
+function ep8Helm() { // "Summon eighteen. A helmet. I wanted a sword."
+  E8.stage = "helm"; playClip("ep8_14", "Summon eighteen. A helmet. I wanted a sword."); E5.notes = [["SUMMON 18", "#e9ebee"]];
+  later(4.8, () => { playClip("ep8_15", "Four blues and a purple in eighteen tries."); E5.notes = [["4 BLUES + 1 PURPLE IN 18 TRIES", CSS.blue]]; });
+  later(7.7, () => { playClip("ep8_16", "Then I put it on."); E8.helm = true; showGear(); });
+  later(9.5, () => { playClip("ep8_17", "I could see every one of them, right through the cloud."); E5.notes = [["IT SEES THROUGH THE CLOUD", CSS.blue]]; });
+  later(12.7, () => { playClip("ep8_18", "And one purple light going up. Cleo."); E5.notes = [["CLEO", "#f28fae"]]; camPitch = 0.05; });
+  later(15.8, () => { E8.stage = "neck"; E5.notes = []; toast(`${PRESS} ${KEY.talk} at Trinity's neck: run up it. The greaves stick.`, 5); });
+}
+function ep8Cloak() { // "I pulled my cloak shut. It hides me for a few seconds. They never saw me coming."
+  playClip("ep8_20", "I pulled my cloak shut. It hides me for a few seconds.");
+  later(3.8, () => playClip("ep8_21", "They never saw me coming."));
+  later(5.6, () => { playClip("ep8_22", "Above the cloud, there was a moon."); E5.notes = [["ABOVE THE CLOUD", "#e9ebee"]]; });
+}
+function ride8() { // "The boat was gone. So we rode her."
+  E8.stage = "ride"; E8.ride = true; E6.ride = true; E5.notes = []; if (E6.shieldMesh) E6.shieldMesh.visible = false;
+  playClip("ep8_29", "The boat was gone. So we rode her.");
+  later(3.4, () => dialog([
+    ["Cleo", "Whose scarf was that?", "ep8_30"], ["Geoffrey", "My dad's. He's in the prison.", "ep8_31"], ["Cleo", "So is my brother.", "ep8_32"],
+    ["Geoffrey", "The old man says ten purples and a gold can't open it.", "ep8_33"],
+  ], ep8Hunt));
+}
+function ep8Hunt() { // the ship, the gold, and the grey head's first light
+  playClip("ep8_34", "Trinity kept swimming. She wasn't leading us anywhere. She was hunting.");
+  later(4.4, () => playClip("ep8_35", "Her last kill grew her a fourth head. She wants a fifth."));
+  later(7.8, () => { playClip("ep8_36", "The grey head still has no power."); E5.notes = [["THE GREY HEAD · NO POWER YET", "#c6c8cd"]]; });
+  later(10.4, () => { playClip("ep8_37", "My helmet saw it first. One spark. Bigger than Trinity. The only ship out here that never sank. And something asleep on it."); world.ship.visible = true; world.ship.position.set(DRAGON.pos.x + 30, -0.5, DRAGON.pos.z - 230); E5.notes = [["ONE SPARK · BIGGER THAN TRINITY", "#e9ebee"]]; camYaw = Math.atan2(world.ship.position.x - P.pos.x, world.ship.position.z - P.pos.z); });
+  later(19.2, () => { playClip("ep8_38", "Then, far behind it, a light went up from the sea. Gold. Somebody out there is summoning gold."); world.goldBeam.visible = true; world.goldBeam.position.set(world.ship.position.x - 80, 130, world.ship.position.z - 250); E5.notes = [["GOLD", CSS.gold]]; });
+  later(26.3, () => { playClip("ep8_39", "One gold can't open the prison. Maybe two can."); E5.notes = [["1 GOLD: NOT ENOUGH · MAYBE 2", CSS.gold]]; });
+  later(30, () => { playClip("ep8_40", "Trinity can't swim that far. We need that ship."); E5.notes = []; });
+  later(33.5, () => { playClip("ep8_41", "Then one more of them dove at us."); const b = E8.birds.find(x => x.alive); if (b) { b.state = "diveGrey"; b.t = 0; } });
+  later(36.3, () => { playClip("ep8_42", "The grey head lit up, and the bird stopped. Then the purple head ate it."); E8.greyLit = true; E5.notes = [["THE GREY HEAD'S FIRST LIGHT", "#e9ebee"]]; });
+  later(41.7, () => { playClip("ep8_43", "Did the grey head just try to tame that bird?"); E8.greyLit = false; });
+  later(44.8, () => { playClip("ep8_44", "The thing on that ship is bigger than Trinity."); E5.notes = []; });
+  later(47.5, () => { playClip("ep8_45", "Do I kill it or tame it? Comment A or B."); voteCard8(); });
+}
+function updateBirds8(dt, t, me) {
+  const D = DRAGON, all = [...E8.birds, E8.big];
+  for (const b of all) {
+    if (!b) continue; const g = b.g;
+    if (!b.alive) { b.dead += dt; b.pos.y -= dt * 18; if (b.dead > 2) g.visible = false; g.position.copy(b.pos); continue; }
+    b.t += dt; b.a += dt * 0.6; let want;
+    if (b.state === "high") want = new V3(OCEAN.x + Math.cos(b.a) * 50, 64, P.pos.z + Math.sin(b.a) * 50);
+    else if (b.state === "circle") want = new V3(P.pos.x + Math.cos(b.a) * 60, b.h, P.pos.z + Math.sin(b.a) * 60); // sixty feet: out of reach
+    else if (b.state === "diveCleo") { const cp = E6.cleo.position.clone().add(new V3(0, 2, 0)); want = b.t < 1.2 ? cp : cp.clone().add(new V3(0, 30, 40)); if (b.t > 1.1 && b.beak.visible) { b.beak.visible = false; SFX.hit(cp); flash(CSS.purple, .3); caption("ITS BEAK *BROKE*", CSS.purple, 1.6); } if (b.t > 3) b.state = "circle"; }
+    else if (b.state === "diveBlue") { const bh = D.heads.find(h => h.col === "blue"); want = bh.pos.clone(); if (b.pos.distanceTo(want) < 4 || b.t > 2.4) { b.alive = false; b.dead = 0; SFX.kill(b.pos); puff(b.pos, true); } }
+    else if (b.state === "diveGrey") { const gh = D.heads.find(h => h.col === "grey"); want = b.t < 2.4 ? gh.pos.clone().add(new V3(0, 6, 12 - b.t * 3)) : b.pos.clone(); if (b.t > 5.6) { b.alive = false; b.dead = 0; SFX.kill(b.pos); } } // it stops in the grey light; then the purple head eats it
+    else if (b.state === "down") { want = new V3(E7.boat.position.x, 6, E7.boat.position.z); if (b.t > 3.4) { b.state = "up"; b.t = 0; } }
+    else if (b.state === "up") want = new V3(P.pos.x - 8, 84, P.pos.z - 30); // into the cloud with her
+    else if (b.state === "drop") { b.vy = (b.vy || 0) - 30 * dt; b.pos.y += b.vy * dt; want = null; const target = D.pos.clone().add(new V3(0, 14, 0)); b.pos.x += (target.x - b.pos.x) * dt; b.pos.z += (target.z - b.pos.z) * dt; if (b.pos.y < 16) { b.alive = false; b.dead = 0; SFX.kill(b.pos); ash(b.pos); E8.eaten = 1.2; } }
+    if (want) { const sp = b.state === "circle" || b.state === "high" ? 2 : b.state === "up" ? 1.2 : 3.2; b.pos.lerp(want, 1 - Math.exp(-dt * sp)); }
+    g.position.copy(b.pos); const dir = want ? want.clone().sub(b.pos) : new V3(0, -1, 0); if (dir.lengthSq() > 0.01) g.lookAt(b.pos.clone().add(dir));
+    const flap = Math.sin(t * (b === E8.big ? 4 : 9) + b.a) * 0.6; b.wings[0].rotation.z = flap; b.wings[1].rotation.z = -flap;
+  }
+}
+function updateTrinity8(dt, t, me) {
+  const D = DRAGON; D.g.position.copy(D.pos); D.g.rotation.y = D.yaw; D.shadow.visible = false;
+  const fwd = new V3(Math.sin(D.yaw), 0, Math.cos(D.yaw)), right = new V3(fwd.z, 0, -fwd.x);
+  if (E8.eaten > 0) E8.eaten -= dt;
+  for (const h of D.heads) {
+    const B = dragonWorld(h.base); if (!h.alive) continue;
+    h.head.visible = true; h.stump.visible = false; if (h.grow < 1) h.grow = Math.min(1, h.grow + dt / 2);
+    const restW = dragonWorld(h.rest).add(new V3(Math.sin(t * 0.9 + h.side * 2) * 1.2, Math.sin(t * 1.3 + h.side) * 0.9, 0));
+    let want = restW, look = me, fast = 3, jaw = 0.12;
+    const diving = E8.birds.find(b => b.alive && b.state === "diveBlue");
+    if (diving && h.col !== "blue" && h.col !== "grey") { want = diving.pos.clone(); look = diving.pos; fast = 7; jaw = 0.8; }
+    if (E8.eaten > 0 && h.col !== "grey") { want = D.pos.clone().add(new V3(h.side * 3, 16, 6)); jaw = 0.8; fast = 6; }
+    const gb = E8.birds.find(b => b.alive && b.state === "diveGrey");
+    if (gb && h.col === "purple" && gb.t > 4.6) { want = gb.pos.clone(); look = gb.pos; fast = 8; jaw = 0.8; }
+    if (gb && h.col === "grey") { look = gb.pos; jaw = 0.4; }
+    if (E8.stage === "neck" && h.col === "green") { want = new V3(P.pos.x + 3, 6, P.pos.z - 3); } // she offers him a neck
+    h.pos.lerp(want, 1 - Math.exp(-dt * fast)); drawNeck(h, B, h.pos, 7);
+    h.head.position.copy(h.pos); h.head.lookAt(look); h.head.scale.setScalar(1.15 * (0.3 + 0.7 * smooth(h.grow))); h.jaw.rotation.x += (jaw - h.jaw.rotation.x) * Math.min(1, dt * 10);
+    h.beam.visible = false; h.segs.forEach(([a, b]) => { a.visible = b.visible = true; });
+    if (h.col === "blue") { if (!E8.blueGlow) { E8.blueGlow = glow(HEX.blue, 12); h.head.add(E8.blueGlow); } E8.blueGlow.visible = !!E8.blueLit; }
+    if (h.col === "grey") { if (!E8.greyGlow) { E8.greyGlow = glow(0xf0f2f5, 12); h.head.add(E8.greyGlow); } E8.greyGlow.visible = !!E8.greyLit; }
+  }
+  const gn = D.heads.find(h => h.col === "green"); if (gn) neckPlace8.pos.set(gn.pos.x, 0, gn.pos.z);
+}
+function voteCard8() {
+  menuOpen = true; menuKind = "vote8";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do I kill it or tame it?</h2>
+    <div class="pausebtns"><button class="btn" data-vote8="a">A: Kill it. In its sleep. A fifth head for Trinity.</button>
+    <button class="btn" data-vote8="b">B: Tame it. With the grey head. If it fails, it's awake.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said B.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E8.voteT); E8.voteT = setTimeout(() => castVote8("b"), 14000);
+}
+function castVote8(v) {
+  clearTimeout(E8.voteT); if (menuKind === "vote8") closeMenu();
+  if (E8.stage === "done") return; if (v === "a") toast("The comments said B: tame it.", 3);
+  E8.stage = "done"; later(1.0, () => { E8.ride = false; E6.ride = false; startEp9(); }); // episode 9 picks up on the ship
+}
+function leaveOcean() { // (episode 9 picks up here: for now, back by the lighthouse)
+  E8.ride = false; E6.ride = false; if (E6.cleo) E6.cleo.visible = false; if (DRAGON) showDragon(false); E5.notes = [];
+  E8.birds.forEach(b => { b.g.visible = false; }); if (E8.big) E8.big.g.visible = false; if (E8.halves) E8.halves.forEach(h => { h.visible = false; }); E7.boat.visible = false;
+  room = null; P.pos.set(LIGHTHOUSE.x + 6, 0, LIGHTHOUSE.z + 8); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); SFX.mood("calm");
+  setQuest(11); endCard();
+}
+function oceanHint() {
+  const st = E8.stage;
+  if (st === "open") return "They stayed at sixty feet. My knife reaches forty.";
+  if (st === "summon") return `Three sparks. ${PRESS} ${KEY.summon}: summon right there in the water.`;
+  if (st === "neck") return `${PRESS} ${KEY.talk} at Trinity's neck: run up it.`;
+  if (st === "thrown") return `${PRESS} ${KEY.cloak}: pull your cloak shut.`;
+  if (st === "wing") return `${PRESS} ${KEY.spin}: cut its wing.`;
+  if (st === "ride") return "Trinity kept swimming. She was hunting.";
+  return "A mile out to sea.";
+}
+function ep7ToEp8() { // straight on from episode 7's vote: following Trinity out to sea
+  E7.spiders.forEach(sp => { sp.b.g.visible = false; }); if (E7.mon && E7.mon.alive) { E7.mon.alive = false; scene.remove(E7.mon.head); E7.mon.segs.forEach(([a, b]) => scene.remove(a, b)); E7.mon.coils.forEach(cl => scene.remove(cl)); }
+  E7.nose = false; startEp8();
+}
+// ---------------- episode 9 (the show's "GREY", you voted B: tame it) ----------------
+// On the ship that never sank, under a low cloud, at night. Trinity's grey head shines its light on the beast asleep on the
+// deck: the light gets halfway down its neck and it stands up, throws Trinity off the ship. The knife halves bounce off its
+// skull (NOT A SCRATCH); its tail takes a mast and two crows (two greys). A collar only locks on a beast that gives up, so:
+// beat it without killing it. The green rope round its horn, and it drags him up through the cloud into the moonlight. Two
+// greys and a purple, about one second: summon nineteen, the whole sky goes gold, a sword. One swing: the cloud in half, the
+// sea in half, one horn, one eye. Then the gold goes out of it. They fall; Cleo catches him with one hand; a tooth through his
+// sword arm. It comes again; Trinity's blue head lights up, the lure, and it takes her head instead of his. Then its chin on
+// the deck, and the grey head's light goes all the way down: tamed. It lets them climb on, Cleo carries Trinity by the collar,
+// it jumps off the side of the ship and its wings open. The other gold light starts to move, toward them. The vote.
+const DECK = 7.6, LIE_Y = DECK - 4.4;
+const E9 = { t: 0, fired: new Set(), stage: "", beast: null, crows: [], light: 0, lightGoal: 0 };
+const notes9 = (...n) => { E5.notes = n; };
+const headRest = () => new V3(OCEAN.x + 3, DECK + 1.5, OCEAN.z + 11); // its skull on the deck, at the right
+function moonSprite(size) { // the show's moon: a pale lavender disc with darker grey craters
+  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  x.fillStyle = "#ebe8f3"; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.fill();
+  x.fillStyle = "#c9c5d6"; [[44, 46, 14], [82, 70, 10], [58, 90, 8], [88, 38, 6]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); s.material.fog = false; s.scale.set(size, size, 1); return s;
+}
+function stretch(m, a, z) { const d = z.clone().sub(a), len = d.length(); m.position.copy(a).addScaledVector(d, 0.5); if (len > 1e-4) m.quaternion.setFromUnitVectors(UP, d.divideScalar(len)); m.scale.set(1, Math.max(0.01, len), 1); }
+function makeBeast() { // bigger than Trinity: a black ringed body with a row of big back spines, a long bone skull with a crown of horns, purple bat wings, white claws
+  const b = { g: new THREE.Group(), head: new THREE.Group(), tail: new THREE.Group(), segs: [], wings: [], horn: [], eyes: [], pos: new V3(), headPos: new V3(), yaw: 0, fold: 1,
+    lightMat: new THREE.MeshBasicMaterial({ color: 0xf4f6f8, side: THREE.BackSide }) };
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), HIDE); body.scale.set(4.6, 3.4, 7.5); body.position.y = 7; b.g.add(body); rim(body, 1.03);
+  const ringM = basic(0x80868f);
+  for (const z of [-5.2, -2.6, 0, 2.6, 5.2]) { const k = Math.sqrt(1 - (z / 7.5) ** 2), ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.03, 4, 28), ringM); ring.scale.set(4.64 * k, 3.44 * k, 1); ring.position.set(0, 7, z); b.g.add(ring); }
+  for (const z of [-6.6, -4.8, -2.8, 2.6, 4.6, 6.4]) { // the back spines, biggest toward the middle (the riders sit in the gap)
+    const k = 1 - Math.abs(z) / 9.5, h = 0.9 + 3 * k, top = 7 + 3.4 * Math.sqrt(1 - (z / 7.5) ** 2);
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.25 + 0.55 * k, h, 4), HIDE); sp.position.set(0, top + h / 2 - 0.35, z); sp.rotation.x = -0.4; b.g.add(sp); rim(sp, 1.1);
+  }
+  for (const [sx, z] of [[-1, 4.2], [1, 4.2], [-1, -4.4], [1, -4.4]]) { // thick black legs, white claws
+    const leg = new THREE.Mesh(cap(0.85, 6.2), HIDE); leg.position.set(sx * 3.3, 3.5, z); b.g.add(leg); rim(leg, 1.06);
+    for (const cx of [-0.38, 0, 0.38]) { const cl = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.75, 5), BONE); cl.position.set(sx * 3.3 + cx, 0.3, z + 0.75); cl.rotation.x = Math.PI / 2; b.g.add(cl); }
+  }
+  const shape = new THREE.Shape(); [[0, -1.2], [9, -3], [21, -1.5], [17.5, 4.5], [13, 2.6], [9.5, 7.5], [5.5, 4.6], [1.5, 6.5], [0, 3]].forEach(([x, y], i) => i ? shape.lineTo(x, y) : shape.moveTo(x, y));
+  const WING_G = new THREE.ShapeGeometry(shape), WING_M = new THREE.MeshLambertMaterial({ color: 0x3b2a4d, side: THREE.DoubleSide });
+  for (const sx of [-1, 1]) { // bat wings: dark purple skin on black bones, a claw at the tip
+    const w = new THREE.Group(); w.position.set(sx * 3.4, 9.2, 2.2); w.userData.sx = sx; b.g.add(w); b.wings.push(w);
+    const m = new THREE.Mesh(WING_G, WING_M); m.rotation.x = -Math.PI / 2; m.scale.x = sx; w.add(m);
+    for (const [x, y] of [[21, -1.5], [17.5, 4.5], [9.5, 7.5], [1.5, 6.5]]) { const e = new V3(sx * x, 0.05, -y), st = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1, 5), HIDE); w.add(st); stretch(st, new V3(0, 0.05, 0), e); }
+    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.9, 5), BONE); claw.position.set(sx * 21.4, 0.05, 1.5); claw.rotation.z = -sx * Math.PI / 2; w.add(claw);
+  }
+  b.tail.position.set(0, 6, -7); b.g.add(b.tail); let prev = new V3();
+  for (let i = 0; i < 7; i++) { const nx = new V3(-(i + 1) * 1.3, -0.25 * i, -(i + 1) * 3.1), d = nx.clone().sub(prev), r = 1.5 - i * 0.18; const seg = new THREE.Mesh(cap(r, d.length() + r), HIDE); seg.position.copy(prev).add(nx).multiplyScalar(0.5); seg.quaternion.setFromUnitVectors(UP, d.normalize()); b.tail.add(seg); rim(seg, 1.05); prev = nx; }
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.8, 4), BONE); tip.position.copy(prev).add(new V3(-0.4, 0, -1)); tip.rotation.x = -Math.PI / 2; b.tail.add(tip);
+  const pts = []; for (let i = 0; i <= 12; i++) { const z = 7.2 - i * 1.2; pts.push(new V3(0, 7 + 3.48 * Math.sqrt(Math.max(0, 1 - (z / 7.5) ** 2)), z)); }
+  b.spine = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.14, 5), basic(0xf4f6f8)); b.spine.visible = false; b.g.add(b.spine); // (the light, all the way down)
+  b.head.add(placed(DRAGON_SKULL.skull, BONE), placed(DRAGON_SKULL.skull, INKRIM, 1.05)); const jaw = new THREE.Group(); jaw.position.set(0, -0.3, 0.1); jaw.add(new THREE.Mesh(DRAGON_SKULL.jaw, BONE)); b.head.add(jaw); b.jaw = jaw;
+  for (const sx of [-1, 1]) { // a crown of horns: two long ones and shorter spikes, swept back; one purple eye a side
+    const hn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 2.6, 6), BONE); hn.position.set(sx * 0.42, 0.95, -0.35); hn.rotation.set(-0.75, 0, sx * -0.4); b.head.add(hn); b.horn.push(hn);
+    for (const [hx, hy, hz, hl] of [[0.22, 0.75, -0.75, 1.1], [0.62, 0.55, -0.55, 0.9]]) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, hl, 5), BONE); sp.position.set(sx * hx, hy, hz); sp.rotation.set(-1.0, 0, sx * -0.5); b.head.add(sp); }
+    const e = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), basic(HEX.purple)); e.position.set(sx * 0.56, 0.2, 0.2); e.rotation.y = sx * Math.PI / 2; b.head.add(e); b.eyes.push(e);
+  }
+  const th = glow(HEX.purple, 1.6); th.position.set(0, -0.9, -0.3); b.head.add(th); b.head.scale.set(2.5, 2.5, 3); scene.add(b.head);
+  for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(NECK_G, HIDE), r = new THREE.Mesh(NECK_G, RIM); scene.add(s, r); b.segs.push([s, r]); }
+  b.chest = glow(HEX.purple, 8); b.chest.position.set(0, 6.5, 6.6); b.chest.visible = false; b.g.add(b.chest); // (a purple glow down its chest when it stands)
+  b.flare = glow(0xffffff, 7); b.flare.visible = false; scene.add(b.flare); // (the grey head's starburst on its skull)
+  b.headGlow = glow(0xffffff, 9); b.headGlow.visible = false; scene.add(b.headGlow);
+  scene.add(b.g); return b;
+}
+const beastAt = (b, v) => v.clone().applyAxisAngle(UP, b.yaw).add(b.pos); // a point on it, in the world
+function placeBeast(b, look) {
+  b.g.position.copy(b.pos); b.g.rotation.y = b.yaw;
+  const B = beastAt(b, new V3(0, 9, 7)), H = b.headPos, C = B.clone().lerp(H, 0.5), L = E9.light; C.y = Math.max(B.y, H.y) + 4;
+  let prev = B.clone();
+  b.segs.forEach(([s, r], k) => { // the grey head's light runs from its skull back down its neck: halfway, then all the way
+    const p = bez(B, C, H, (k + 1) / 6), d = p.clone().sub(prev), len = Math.max(0.01, d.length()), rad = 1.9 - 0.5 * (k / 5), lit = L > 0.03 && (6 - k) / 6 <= L + 0.02;
+    s.position.copy(prev).add(p).multiplyScalar(0.5); s.quaternion.setFromUnitVectors(UP, d.normalize()); s.scale.set(rad, len, rad);
+    r.material = lit ? b.lightMat : RIM; r.position.copy(s.position); r.quaternion.copy(s.quaternion); const rr = rad + (lit ? 0.24 : 0.1); r.scale.set(rr, len, rr); prev = p;
+  });
+  b.spine.visible = L > 0.97; b.head.position.copy(H); b.head.lookAt(look); b.headGlow.position.copy(H);
+}
+function makeCrows() { return [0, 1, 2].map(i => { const c = makeBird("grey", 0.5); c.state = i ? "circle" : "perch"; c.a = i * 3; c.h = 12 + i * 3; c.g.visible = false; return c; }); }
+function updateCrows(dt, t) {
+  E9.crows.forEach((c, i) => {
+    if (!c.g.visible) return;
+    if (c.state === "perch") { c.pos.set(OCEAN.x - 8.6, DECK + 0.9, OCEAN.z - 12); c.g.rotation.set(0, Math.PI / 2, 0); c.wings.forEach((w, j) => { w.rotation.z = (j ? -1 : 1) * 1.2; }); }
+    else if (c.state === "circle") { c.a += dt * 0.6; const at = new V3(OCEAN.x + Math.cos(c.a) * 7, DECK + c.h + Math.sin(t * 1.7 + i) * 0.8, OCEAN.z - 18 + Math.sin(c.a) * 7), d = at.clone().sub(c.pos); c.pos.copy(at); if (d.lengthSq() > 1e-6) c.g.rotation.set(0, Math.atan2(d.x, d.z), 0); c.wings.forEach((w, j) => { w.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + i) * 0.55; }); }
+    else if (c.state === "fall") { c.vy -= 30 * dt; c.pos.y += c.vy * dt; c.pos.x = clamp(c.pos.x + c.vx * dt, OCEAN.x - 7.5, OCEAN.x + 7.5); c.pos.z = clamp(c.pos.z + (c.vz || 0) * dt, OCEAN.z - 28, OCEAN.z + 28); c.spin += dt * 9; c.g.rotation.set(c.spin, 0, c.spin * 0.6); if (c.pos.y <= DECK + 0.3) { c.pos.y = DECK + 0.3; c.state = "dead"; c.g.rotation.set(0, 0, Math.PI); SFX.land(); } }
+    c.g.position.copy(c.pos);
+  });
+}
+function mastFalls() { // the tail takes the back mast, and two crows with it
+  E9.mastDown = true; E9.mastT = 0; shakeT = .45; flash("#ffffff", .3); SFX.kill(new V3(OCEAN.x, DECK + 10, OCEAN.z - 18));
+  E9.crows.slice(1).forEach((cr, i) => { cr.alive = false; cr.state = "fall"; cr.vy = 5; cr.vx = i ? -2 : 3; cr.vz = i ? 0 : (P.pos.z - 3 - cr.pos.z) / 1.1; cr.spin = 0; });
+}
+function startEp9() { // (straight on from episode 8's vote: on the ship)
+  if (!E8.built) { buildOcean(); E8.built = true; }
+  if (!E5.built) { buildCage(); DRAGON = makeDragon(); E5.built = true; }
+  E6.cleo = E6.cleo || makeCleo(); if (!E7.plate) { E7.plate = new THREE.Mesh(cap(0.15, 0.66), basic(HEX.purple)); E7.plate.position.set(0, 1.97, 0.01); E7.plate.scale.z = 0.85; E6.cleo.userData.body.add(E7.plate); } E7.plate.visible = true;
+  room = { kind: "ship", from: holeSpot.pos.clone(), t: 0 }; setQuest(11);
+  ["Purple cloak", "Blue helm"].forEach(n => { if (!S.items.includes(n)) S.items.push(n); }); S.halves = true; S.armHurt = false; S.sparks = { grey: 0, green: 0, blue: 0, purple: 1 }; // (episode 8's purple spark)
+  Object.assign(E9, { t: 0, fired: new Set(), stage: "open", rope: false, fly: false, onBack: false, awake: false, turned: false, come: false, chin: false, blueLure: false, greyBeam: false, carry: false, held: false,
+    back: false, goldMove: false, swordLit: false, drop: null, throwT: -1, tail: -1, split: -1, slashT: 0, pillarT: 0, ft: 0, up: 0, light: 0, lightGoal: 0, mastDown: false, mastT: 0, sparkT: 0, biteCD: 0, splashed: false, jumpFrom: null, vel: null, crashed: false });
+  if (!E9.beast) {
+    E9.beast = makeBeast(); E9.crows = makeCrows();
+    E9.tooth = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.75, 5), BONE); E9.tooth.rotation.z = Math.PI / 2; E9.tooth.position.set(0, -0.24, 0); E9.tooth.visible = false; player.userData.foreR.add(E9.tooth);
+    E9.sparkFx = [0, 1].map(() => { const s = glow(0xffffff, 1.4); s.visible = false; scene.add(s); return s; });
+    E9.swordGlow = glow(HEX.gold, 3.2); E9.swordGlow.position.y = -0.4; G.goldSword.add(E9.swordGlow);
+    E9.leash = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 4), basic(HEX.purple)); E9.leash.visible = false; scene.add(E9.leash);
+    E9.ropeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 5), basic(HEX.green)); E9.ropeMesh.visible = false; scene.add(E9.ropeMesh);
+    E9.pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 420, 12, 1, true), new THREE.MeshBasicMaterial({ color: HEX.gold, transparent: true, opacity: 0.9, depthWrite: false, fog: false })); E9.pillar.visible = false; scene.add(E9.pillar);
+    E9.goldStar = glow(HEX.gold, 60); E9.goldStar.material.fog = false; E9.goldStar.position.y = -70; world.goldBeam.add(E9.goldStar); // (the other gold: a starburst on the sea)
+    world.slash = new THREE.Mesh(new THREE.PlaneGeometry(7, 800), new THREE.MeshBasicMaterial({ color: 0x0b0d10, side: THREE.DoubleSide, fog: false })); world.slash.visible = false; scene.add(world.slash);
+    world.seaCut = new THREE.Mesh(new THREE.PlaneGeometry(1400, 3), new THREE.MeshBasicMaterial({ color: 0x0b0d10, fog: false })); world.seaCut.rotation.set(-Math.PI / 2, 0, 0.7); world.seaCut.visible = false; world.ocean.add(world.seaCut);
+    const ship = world.ship; E9.masts = ship.children.filter(o => o.geometry && o.geometry.type === "CylinderGeometry").map(m => ({ m, sail: ship.children[ship.children.indexOf(m) + 1], z: m.position.z }));
+  }
+  const ship = world.ship; ship.visible = true; ship.position.set(OCEAN.x, -0.5, OCEAN.z); ship.children.slice(-3).forEach(o => { o.visible = false; }); // (episode 8's far-off sleeper: the real one is below)
+  E9.masts.forEach(({ m, sail, z }) => { m.visible = sail.visible = true; m.rotation.set(0, 0, 0); m.position.set(0, 26, z); sail.rotation.set(0, 0, 0); sail.position.set(0, 32, z + 0.6); });
+  world.cloud.visible = true; world.cloud.material.opacity = 0.88; world.goldBeam.visible = true; world.goldBeam.position.set(OCEAN.x - 200, 130, OCEAN.z - 520);
+  if (world.cloudHalves) world.cloudHalves.forEach(h => { h.visible = false; }); world.seaCut.visible = world.slash.visible = E9.pillar.visible = false;
+  const b = E9.beast; b.g.visible = b.head.visible = true; b.segs.forEach(([s, r]) => { s.visible = r.visible = true; }); b.horn.forEach(h => { h.visible = true; }); b.eyes.forEach(e => { e.visible = true; });
+  b.yaw = 0; b.fold = 1; b.pos.set(OCEAN.x - 1, LIE_Y, OCEAN.z - 2); b.headPos.copy(headRest()); b.tail.rotation.set(0, 0, 0); b.chest.visible = b.flare.visible = b.headGlow.visible = false;
+  E9.crows.forEach((c, i) => { c.g.visible = true; c.alive = true; c.state = i ? "circle" : "perch"; c.pos.set(OCEAN.x, DECK + 14, OCEAN.z - 18); });
+  const D = DRAGON; showDragon(true); addDragonHead("grey"); D.heads.forEach(h => { h.alive = true; h.grow = 1; }); D.pos.set(OCEAN.x + 30, -5.5, OCEAN.z + 6); D.yaw = -Math.PI / 2; D.heads.forEach(h => h.pos.copy(dragonWorld(h.rest)));
+  E5.stage = "ep6"; E6.stage = "done"; E7.stage = "done"; E8.stage = "done"; E5.notes = []; E5.hud = false;
+  [...E8.birds, E8.big].forEach(x => { if (x) x.g.visible = false; }); if (E7.boat) E7.boat.visible = false; if (E8.halves) E8.halves.forEach(h => { h.visible = false; });
+  P.pos.set(OCEAN.x + 5.5, DECK, OCEAN.z + 17); P.vy = 0; P.yaw = Math.PI; P.hp = P.max; camYaw = Math.PI; camPitch = 0.3; snapCamera(); SFX.mood("danger"); showGear();
+  const c = E6.cleo; c.visible = true; c.position.set(OCEAN.x + 8, DECK, OCEAN.z + 18); c.rotation.y = Math.PI;
+  episode(9, "You voted B: tame it", CSS.gold, CSS.gold);
+}
+const hornPlace = place("Its horn", 0, 0, () => ropeHorn(), "Rope its horn", 10); hornPlace.inRoom = true; hornPlace.shown = () => room && room.kind === "ship" && E9.stage === "fight" && E9.fired.has("f6");
+function ropeHorn() { // "I got my rope around its horn. Green, the kind that doesn't let go."
+  if (E9.rope || E9.stage !== "fight") return; E9.rope = true; E9.stage = "flight"; SFX.rope(); playClip("ep9_12", "I got my rope around its horn. Green, the kind that doesn't let go.");
+  later(1.8, () => notes9(["GREEN ROPE", CSS.green], ["DOESN'T LET GO", CSS.green]));
+  later(4.6, () => { playClip("ep9_13", "Then it took off. It dragged me up through the cloud, into the moonlight."); E9.fly = true; E9.up = 0; E9.ropeFrom = P.pos.clone(); E5.notes = []; });
+  later(10.8, () => playClip("ep9_14", "The rope held. I wished it hadn't."));
+  later(13.8, () => { playClip("ep9_15", "It turned its head around and opened its mouth."); E9.turned = true; });
+  later(16.9, () => { playClip("ep9_16", "Three sparks make one summon. I had two greys and one purple."); notes9(["3 SPARKS = 1 SUMMON", "#e9ebee"]); later(1.9, () => notes9(["3 SPARKS = 1 SUMMON", "#e9ebee"], ["GREY", CSS.grey], ["GREY", CSS.grey], ["PURPLE", CSS.purple])); });
+  later(21.2, () => { playClip("ep9_17", "Lesson one was, stop summoning with greys."); notes9(["LESSON ONE:", "#e9ebee"], ["STOP SUMMONING WITH GREYS", "#e9ebee"]); });
+  later(24.3, () => { playClip("ep9_18", "I had about one second."); notes9(["ONE SECOND", CSS.purple]); E9.stage = "summon"; toast(`${PRESS} ${KEY.summon}: summon.`, 3); });
+}
+function ep9Gold() { // "Summon nineteen. The whole sky went gold."
+  E9.stage = "gold"; playClip("ep9_19", "Summon nineteen. The whole sky went gold."); notes9(["SUMMON 19", "#e9ebee"]); E9.swordLit = true; showGear();
+  later(1.6, () => { flash("rgba(255, 214, 96, .95)", .95); room.fog = "gold"; E9.turned = false; E9.pillarT = 3; E9.pillar.visible = true; notes9(["GOLD", CSS.gold]); });
+  later(5, () => { playClip("ep9_20", "A sword. My dad had a sword. His was purple. They locked him up for it."); notes9(["A SWORD", CSS.gold]); later(1.3, () => notes9(["MY DAD", "#e9ebee"], ["HIS: PURPLE", CSS.purple])); later(3.6, () => notes9(["LOCKED UP FOR IT", CSS.purple])); });
+  later(10.4, () => { playClip("ep9_21", "Nobody alive has ever seen a gold."); notes9(["NOBODY ALIVE HAS SEEN ONE", "#e9ebee"]); });
+  later(12.9, () => { playClip("ep9_22", "So I swung it, once."); E9.stage = "swing"; E5.notes = []; toast(`${PRESS} ${KEY.spin}: swing it once.`, 3); });
+}
+function shipSwing() {
+  if (P.cd > 0) return; P.cd = 0.45; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(true);
+  if (E9.stage === "swing") return goldSwing();
+  if (S.armHurt) { caption("I COULDN'T LIFT *MY ARM*", "#ff6b6b", 1.6); return; }
+  if (E9.fly || E9.onBack || E9.drop) return;
+  ringFx(P.pos, 40, HEX.green); if (E9.beast && distXZ(E9.beast.headPos, P.pos) < 44) { SFX.hit(E9.beast.headPos); caption("NOT A *SCRATCH*", "#e9ebee", 1.8); }
+}
+function goldSwing() { // one swing: the cloud in half, the sea in half, one horn, one eye
+  E9.stage = "cut"; shakeT = .8; flash("rgba(255, 236, 170, .9)", .9); SFX.reveal("gold");
+  const cl = world.cloud; cl.visible = false;
+  if (!world.cloudHalves) world.cloudHalves = [0, 1].map(i => { const h = new THREE.Mesh(new THREE.CircleGeometry(700, 40, i ? 0 : Math.PI, Math.PI), cl.material); world.ocean.add(h); return h; });
+  world.cloudHalves.forEach(h => { h.visible = true; h.position.copy(cl.position); h.rotation.set(-Math.PI / 2, 0, 0.7); }); E9.split = 0;
+  const f = new V3(Math.sin(camYaw), 0, Math.cos(camYaw)); world.slash.visible = true; world.slash.position.copy(P.pos).addScaledVector(f, 140).add(new V3(0, 20, 0)); world.slash.lookAt(P.pos); world.slash.rotateZ(0.6); E9.slashT = 2.4;
+  playClip("ep9_23", "It cut the cloud in half."); notes9(["THE CLOUD", "#e9ebee"]);
+  later(2.3, () => { playClip("ep9_24", "It cut the sea in half."); notes9(["THE SEA", "#e9ebee"]); world.seaCut.visible = true; world.seaCut.position.set(OCEAN.x + 14, -0.35, OCEAN.z); });
+  later(4, () => { playClip("ep9_25", "And it took one horn and one eye off the thing I was tied to.");
+    later(0.4, () => { E9.beast.horn[0].visible = false; SFX.hit(E9.beast.headPos); notes9(["ONE HORN", CSS.gold]); });
+    later(1.9, () => { E9.beast.eyes[0].visible = false; notes9(["ONE HORN", CSS.gold], ["ONE EYE", CSS.gold]); }); });
+  later(8.2, () => { playClip("ep9_26", "Then the gold went out of it. Dark. I don't know for how long."); E9.swordLit = false; showGear(); room.fog = "moon"; notes9(["DARK", "#e9ebee"]); later(1.2, () => notes9(["DARK", "#e9ebee"], ["FOR HOW LONG?", "#e9ebee"])); });
+  later(12.4, ep9Fall);
+}
+function ep9Fall() { // "We fell together. Cleo caught me with one hand."
+  const b = E9.beast, c = E6.cleo; E9.stage = "fall"; E9.fly = false; E9.rope = false; E9.turned = false; E9.awake = false; room.fog = null; world.seaCut.visible = false;
+  c.position.set(OCEAN.x + 7, DECK, OCEAN.z + 17); c.rotation.y = Math.PI;
+  E9.drop = { t: 0, bFrom: b.pos.clone(), bTo: new V3(OCEAN.x - 1, LIE_Y, OCEAN.z - 2), pFrom: P.pos.clone(), pTo: new V3(c.position.x - 0.8, DECK + 1.5, c.position.z + 0.3) };
+  playClip("ep9_27", "We fell together."); E5.notes = [];
+  later(1.8, () => { playClip("ep9_28", "Cleo caught me with one hand."); notes9(["PURPLE GLOVE", CSS.purple]); });
+  later(3.6, () => { playClip("ep9_29", "Whatever she holds weighs nothing."); notes9(["WHATEVER SHE HOLDS WEIGHS NOTHING", CSS.purple]); });
+  later(5.4, () => { playClip("ep9_30", "One of its teeth was through my sword arm."); E9.held = false; P.pos.set(OCEAN.x + 5.4, DECK, OCEAN.z + 16.4); S.armHurt = true; showGear(); notes9(["ITS TOOTH", "#e9ebee"], ["MY SWORD ARM", "#e9ebee"]); });
+  later(8.8, () => { playClip("ep9_31", "Then it stood up and came at me again."); E9.awake = true; E9.come = true; SFX.growl(b.headPos); notes9(["AGAIN", CSS.purple]); });
+  later(11.6, () => { playClip("ep9_32", "I couldn't lift my arm."); notes9(["CAN'T LIFT IT", "#e9ebee"]); });
+  later(13.4, () => { playClip("ep9_33", "So Trinity's blue head lit up, and it went for the light. It took her head instead of mine."); E9.blueLure = true; E9.come = false; notes9(["HER BLUE HEAD", CSS.blue], ["THE LURE", "#e9ebee"]); });
+  later(16.7, () => { const bh = DRAGON.heads.find(h => h.col === "blue"); if (bh) { bh.alive = false; ash(bh.pos); SFX.kill(bh.pos); flash(CSS.blue, .4); } E9.blueLure = false; notes9(["3 HEADS LEFT", "#e9ebee"], ["GONE", CSS.blue], ["INSTEAD OF MINE", CSS.blue]); });
+  later(19.4, () => { playClip("ep9_34", "Then it put its chin on the deck."); E9.chin = true; notes9(["IT GAVE UP", "#e9ebee"]); });
+  later(21.8, () => { playClip("ep9_35", "The grey head lit up again. And this time, the light went all the way down."); E9.greyBeam = true; notes9(["HER GREY HEAD", "#e9ebee"]); later(1.4, () => { E9.lightGoal = 1; notes9(["ALL THE WAY DOWN", "#e9ebee"]); }); });
+  later(26.2, () => { playClip("ep9_36", "It's ours."); card("TAMED", "", "#ffffff"); E9.greyBeam = false; E9.stage = "tamed"; E9.light = E9.lightGoal = 1; b.headGlow.visible = true; later(2.5, () => { b.headGlow.visible = false; }); E5.notes = []; });
+  later(27.6, () => { playClip("ep9_37", "That was gold. A summon lights up the sky. Mine went off above the cloud. Nobody saw it but her."); notes9(["THAT WAS GOLD", CSS.gold]);
+    later(1.4, () => notes9(["A SUMMON LIGHTS UP THE SKY", "#e9ebee"])); later(3.8, () => notes9(["ABOVE THE CLOUD", CSS.gold])); later(5.2, () => notes9(["ONLY CLEO SAW IT", CSS.gold])); });
+  later(35.2, () => { playClip("ep9_38", "Then it let us climb on."); E9.onBack = true; E9.chin = false; notes9(["IT LET US ON", "#e9ebee"]); });
+  later(37.2, () => { playClip("ep9_39", "Trinity can't fly. So Cleo took her by the collar."); notes9(["TRINITY CAN'T FLY", "#e9ebee"]); later(1.6, () => { E9.carry = true; notes9(["IN HER GLOVE: WEIGHS NOTHING", CSS.purple]); }); });
+  later(40.6, () => { playClip("ep9_40", "It jumped off the side of the ship. We dropped. Then its wings opened. Same sky as before. This time, I wasn't hanging under it."); E9.stage = "fly"; E9.ft = 0; E9.jumpFrom = null; E5.notes = [];
+    later(2, () => notes9(["WE DROPPED", "#e9ebee"])); later(3, () => notes9(["ITS WINGS", "#e9ebee"])); later(5, () => notes9(["FIRST FLIGHT", "#e9ebee"])); later(6.5, () => notes9(["SAME SKY", "#e9ebee"])); });
+  later(51, () => { playClip("ep9_41", "Then the other gold light, the one far out to sea, started to move. Toward us."); E9.goldMove = true; notes9(["THE OTHER GOLD", CSS.gold]);
+    later(3.9, () => notes9(["THE OTHER GOLD", CSS.gold], ["MOVING", CSS.gold])); later(4.9, () => notes9(["THE OTHER GOLD", CSS.gold], ["MOVING", CSS.gold], ["TOWARD US", CSS.gold])); });
+  later(57.2, () => { playClip("ep9_42", "Do I wait for it? Or run? Comment A or B."); E5.notes = []; voteCard9(); });
+}
+function shipStep(dt) { // walking the deck (here the deck, not the sea, is the ground)
+  let ix = 0, iz = 0; const tied = ["flight", "summon", "gold", "swing", "cut"].includes(E9.stage) || E9.held;
+  if (!busy() && !tied) { if (keys.has("w") || keys.has("arrowup")) iz += 1; if (keys.has("s") || keys.has("arrowdown")) iz -= 1; if (keys.has("d")) ix += 1; if (keys.has("a")) ix -= 1; if (keys.has("arrowleft")) camYaw += 1.9 * dt; if (keys.has("arrowright")) camYaw -= 1.9 * dt; ix += joy.x; iz -= joy.y; }
+  const move = new V3(Math.sin(camYaw), 0, Math.cos(camYaw)).multiplyScalar(iz).add(new V3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(ix)), len = move.length();
+  P.moving = len > 0.12; P.running = P.moving && keys.has("shift");
+  if (P.moving) { move.divideScalar(Math.max(1, len)); P.pos.addScaledVector(move, 6 * (P.running ? 1.6 : 1) * dt); P.yaw = angleLerp(P.yaw, Math.atan2(move.x, move.z), dt * 12); }
+  P.pos.x = clamp(P.pos.x, OCEAN.x - 8, OCEAN.x + 8); P.pos.z = clamp(P.pos.z, OCEAN.z - 29, OCEAN.z + 29); P.pos.y = DECK; P.vy = 0; P.ground = true;
+  const b = E9.beast; if (b && b.pos.y < DECK + 1) { const dx = (P.pos.x - b.pos.x) / 5.4, dz = (P.pos.z - b.pos.z) / 8.2, d = Math.hypot(dx, dz); if (d < 1 && d > 1e-4) { P.pos.x = b.pos.x + dx / d * 5.4; P.pos.z = b.pos.z + dz / d * 8.2; } } // (not through its body)
+  for (const M of E9.masts) { if (M === E9.masts[0] && E9.mastDown) continue; const dx = P.pos.x - OCEAN.x, dz = P.pos.z - (OCEAN.z + M.z), d = Math.hypot(dx, dz); if (d < 1.1 && d > 1e-4) { P.pos.x = OCEAN.x + dx / d * 1.1; P.pos.z = OCEAN.z + M.z + dz / d * 1.1; } }
+}
+function updateEp9(dt, t) {
+  if (!room || room.kind !== "ship") return;
+  E9.t += dt; const T = E9.t, cue = (k, at, fn) => { if (T >= at && !E9.fired.has(k)) { E9.fired.add(k); fn(); } };
+  const b = E9.beast, D = DRAGON, c = E6.cleo, me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z);
+  if (E9.stage === "open") {
+    cue("o1", 0.4, () => playClip("ep9_01", "You told me to tame it. It's awake."));
+    cue("o2", 3.4, () => { playClip("ep9_43", "In my world, everything you own has a color. Grey is junk. Purple makes you famous."); later(3.5, () => notes9(["GREY", CSS.grey], ["JUNK", "#e9ebee"])); later(5, () => notes9(["PURPLE", CSS.purple], ["FAMOUS", CSS.purple])); });
+    cue("o3", 10, () => { playClip("ep9_02", "This is Trinity, my dragon. Her grey head made a monster bow down once."); notes9(["MY DRAGON", CSS.green], ["TRINITY", "#e9ebee"]); later(2.2, () => { notes9(["HER GREY HEAD", "#e9ebee"], ["MADE A MONSTER BOW", "#e9ebee"]); flash("#ffffff", .3); }); });
+    cue("o4", 14.5, () => { playClip("ep9_03", "Tonight, we tried it on this."); notes9(["TONIGHT: THIS", "#c9b8ff"]); });
+    cue("o5", 16.4, () => { playClip("ep9_04", "The light got halfway down its neck. Then it stood up."); E9.greyBeam = true; E9.lightGoal = 0.5; notes9(["HALFWAY", "#e9ebee"]);
+      later(2.2, () => { E9.greyBeam = false; E9.lightGoal = 0; E9.awake = true; SFX.growl(b.headPos); shakeT = .5; notes9(["AWAKE", CSS.purple]); }); });
+    cue("o6", 20, () => { playClip("ep9_05", "Trinity went for its throat. It threw her off the ship."); E9.throwT = 0; later(2, () => notes9(["OFF THE SHIP", "#e9ebee"])); });
+    cue("o7", 23.6, () => { E9.stage = "fight"; E9.ft = 0; E5.notes = []; });
+  }
+  if (E9.stage === "fight") { E9.ft += dt; const F = E9.ft, fc = (k, at, fn) => { if (F >= at && !E9.fired.has(k)) { E9.fired.add(k); fn(); } };
+    fc("f1", 0.2, () => { playClip("ep9_06", "My knife is two halves. Each one flies forty feet."); notes9(["GREY HALF", CSS.grey], ["GREEN HALF", CSS.green]); later(2, () => notes9(["40 FEET EACH", "#9fd3ff"])); });
+    fc("f2", 4.2, () => { playClip("ep9_07", "They bounced off its skull."); notes9(["NOT A SCRATCH", "#e9ebee"]); SFX.hit(b.headPos); ringFx(b.headPos, 3, HEX.blue); });
+    fc("f3", 6, () => { playClip("ep9_08", "Its tail took a mast, and two birds with it."); E9.tail = 0; E5.notes = []; });
+    fc("f4", 9, () => { playClip("ep9_09", "They left sparks. Grey."); give("grey", 2); picked("+2 GREY", CSS.grey); notes9(["2 SPARKS", "#e9ebee"]); E9.sparkT = 3; });
+    fc("f5", 11.2, () => { playClip("ep9_10", "A collar only locks on a beast that gives up. Maybe the light is the same."); E9.back = true; notes9(["HER COLLAR", CSS.green], ["ONLY LOCKS ON A BEAST THAT GIVES UP", CSS.green]); later(2.6, () => notes9(["THE LIGHT: THE SAME?", "#e9ebee"])); });
+    fc("f6", 15.8, () => { playClip("ep9_11", "So we had to beat it without killing it."); notes9(["BEAT IT", "#e9ebee"], ["DON'T KILL IT", CSS.purple]); toast(`${PRESS} ${KEY.talk} when its head comes down: rope its horn.`, 5); });
+  }
+  if (!E9.onBack && !E9.drop && !E9.fly) shipStep(dt);
+  if (E9.held) { P.pos.set(c.position.x - 0.8, DECK + 1.5, c.position.z + 0.3); P.vy = 0; } // (held up in her glove)
+  if (b) {
+    const prevPos = b.pos.clone(); let head = E9.crashed ? new V3(OCEAN.x + 8.2, DECK + 1.3, OCEAN.z + 12) : headRest(), look = me;
+    E9.light += (E9.lightGoal - E9.light) * Math.min(1, dt * (E9.lightGoal > E9.light ? 1.1 : 2.5));
+    if (!E9.fly && !E9.drop && !E9.onBack) b.pos.y += ((E9.awake && !E9.chin ? DECK : LIE_Y) - b.pos.y) * Math.min(1, dt * 2);
+    if (E9.awake && !E9.fly && !E9.chin && !E9.come && !E9.drop) head = new V3(OCEAN.x + Math.sin(t * 0.8) * 4, DECK + 15 + Math.sin(t * 1.3) * 2, OCEAN.z + 7);
+    if (E9.stage === "fight" && E9.fired.has("f6")) { const k = (Math.sin(t * 0.9) + 1) / 2; head.lerp(new V3(P.pos.x, DECK + 3, P.pos.z - 6), k * 0.85); if (k > 0.8 && distXZ(b.headPos, P.pos) < 5 && E9.biteCD <= 0) { hurt(1); E9.biteCD = 1.5; } }
+    E9.biteCD = Math.max(0, E9.biteCD - dt);
+    if (E9.throwT >= 0 && E9.throwT < 3) { E9.throwT += dt; if (E9.throwT < 1.4) head.lerp(D.heads[1].pos, 0.5); if (E9.throwT > 2 && !E9.splashed) { E9.splashed = true; ringFx(new V3(OCEAN.x + 46, -1.6, OCEAN.z + 6), 12, 0xffffff); SFX.land(); } }
+    if (E9.tail >= 0 && E9.tail < 1.6) { E9.tail += dt; const a = -1.35 * Math.sin(Math.min(1, E9.tail / 1.6) * Math.PI); b.tail.rotation.y = a; if (a < -0.5 && !E9.mastDown) mastFalls(); }
+    if (E9.fly) { // dragged up on the rope, hanging under it
+      if (E9.up < 1) E9.up = Math.min(1, E9.up + dt / 4.5); const u = smooth(E9.up); b.yaw = 0; b.pos.set(OCEAN.x - 1, DECK + 80 * u, OCEAN.z - 2 + 30 * u);
+      const beside = E9.stage === "gold" || E9.stage === "swing" || E9.stage === "cut";
+      head = beastAt(b, E9.turned ? new V3(0, -6, 13) : beside ? new V3(-8, -10, 8) : new V3(0, 12, 17)); look = E9.turned || beside ? me : beastAt(b, new V3(0, 12, 34));
+      const hang = beastAt(b, new V3(0, -15, 15)); P.pos.lerpVectors(E9.ropeFrom, hang, smooth(Math.min(1, E9.up * 2.2))); P.pos.y = Math.max(P.pos.y, DECK); P.vy = 0;
+    }
+    if (E9.come) head = new V3(P.pos.x, DECK + 3.2, P.pos.z - 7);
+    if (E9.blueLure) { const bh = D.heads.find(h => h.col === "blue" && h.alive); if (bh) head = bh.pos.clone(); }
+    if (E9.chin) { head = new V3(P.pos.x - 1, DECK + 1.2, P.pos.z - 6.5); look = new V3(P.pos.x, DECK + 0.5, P.pos.z); }
+    if (E9.drop) { // they fall together; it crashes onto the deck, and he drops into Cleo's hand
+      const dr = E9.drop; dr.t += dt; const k = Math.min(1, dr.t / 1.7), kk = k * k; b.pos.lerpVectors(dr.bFrom, dr.bTo, kk); b.yaw = 0; head = beastAt(b, new V3(9.2, -1, 14)); P.pos.lerpVectors(dr.pFrom, dr.pTo, kk); P.vy = 0;
+      if (k >= 1) { E9.drop = null; ringFx(new V3(b.pos.x, DECK, b.pos.z), 14, 0xffffff); SFX.land(); shakeT = .7; E9.held = true; E9.crashed = true; }
+    }
+    if (E9.onBack) { // riding among its spines
+      if (E9.stage !== "fly") { b.pos.y += (DECK - b.pos.y) * Math.min(1, dt * 2); b.yaw = angleLerp(b.yaw, Math.PI / 2, dt * 1.2); }
+      else {
+        E9.ft += dt; const f = E9.ft; if (!E9.jumpFrom) E9.jumpFrom = b.pos.clone(); const J = E9.jumpFrom; let x, y, z = J.z;
+        if (f < 1) { x = J.x + 18 * f; y = J.y + 3 * Math.sin(Math.PI * f); } // it jumps off the side of the ship
+        else if (f < 3) { const k = smooth((f - 1) / 2); x = J.x + 18 + 8 * k; y = J.y - (J.y - 1.8) * k; } // we dropped
+        else if (f < 7.5) { const k = smooth((f - 3) / 4.5); x = J.x + 26 + 10 * k; y = 1.8 + 86 * k; z = J.z - 70 * k; } // then its wings opened
+        else { x = J.x + 36; y = 87.8 + Math.sin(f * 0.7) * 1.5; z = J.z - 70 - 16 * (f - 7.5); }
+        b.pos.set(x, y, z); b.yaw = angleLerp(b.yaw, f < 3 ? Math.PI / 2 : Math.PI, dt * 1.1);
+      }
+      head = beastAt(b, new V3(0, 12.5, 16)); look = beastAt(b, new V3(0, 12.5, 40));
+      P.pos.copy(beastAt(b, new V3(0, 10.5, 0.8))); P.vy = 0; P.yaw = b.yaw; c.visible = true; c.position.copy(beastAt(b, new V3(0.9, 10.5, -1.3))); c.rotation.y = b.yaw;
+      camYaw = angleLerp(camYaw, b.yaw, dt * 0.9);
+    }
+    b.fold += (((!E9.awake && !E9.onBack) || E9.chin || E9.drop || (E9.onBack && (E9.stage !== "fly" || E9.ft < 3)) ? 1 : 0) - b.fold) * Math.min(1, dt * 3);
+    const flying = E9.fly || (E9.onBack && E9.stage === "fly" && E9.ft > 3);
+    b.wings.forEach(w => { const sx = w.userData.sx, open = 1 - b.fold; w.scale.set(0.42 + 0.58 * open, 1, 0.7 + 0.3 * open); w.rotation.z = flying ? -sx * Math.sin(t * 3) * 0.5 : sx * (0.6 * open - 0.9 * b.fold); });
+    b.jaw.rotation.x += ((E9.turned || E9.come ? 0.75 : E9.awake ? 0.25 : 0.05) - b.jaw.rotation.x) * Math.min(1, dt * 8);
+    b.chest.visible = E9.awake && !E9.chin && !E9.onBack && E9.stage !== "tamed";
+    b.headPos.lerp(head, 1 - Math.exp(-dt * (E9.drop || E9.onBack || E9.fly ? 9 : 3))); placeBeast(b, look);
+    hornPlace.pos.set(b.headPos.x, 0, b.headPos.z); // (its horn, for the rope, wherever its head is)
+    if (dt > 0) E9.vel = b.pos.clone().sub(prevPos).divideScalar(dt);
+    const showRope = E9.rope || E9.onBack; E9.ropeMesh.visible = showRope; // the green rope: tied to its horn, then the reins
+    if (showRope) { const a = new V3(), hb = new V3(); player.userData.handL.getWorldPosition(a); b.horn[1].getWorldPosition(hb); stretch(E9.ropeMesh, a, hb); }
+  }
+  if (E9.mastDown && E9.mastT < 1.2) { E9.mastT += dt; const th = 1.15 * smooth(Math.min(1, E9.mastT / 1.2)), M = E9.masts[0]; M.m.rotation.z = -th; M.m.position.set(18 * Math.sin(th), 8 + 18 * Math.cos(th), M.z); M.sail.rotation.z = -th; M.sail.position.set(24 * Math.sin(th), 8 + 24 * Math.cos(th), M.z + 0.6); if (E9.mastT >= 1.2) { SFX.land(); shakeT = .3; } }
+  updateCrows(dt, t);
+  if (E9.sparkT > 0) { E9.sparkT -= dt; const cr = E9.crows[1]; E9.sparkFx.forEach((s, i) => { s.visible = E9.sparkT > 0; s.position.set(cr.pos.x + (i ? 0.6 : -0.6), cr.pos.y + 1.4 + Math.sin(t * 3 + i) * 0.2, cr.pos.z); }); }
+  if (world.cloudHalves && E9.split >= 0) { E9.split += dt; const dir = new V3(-Math.sin(0.7), 0, -Math.cos(0.7)); world.cloudHalves.forEach((h, i) => { h.position.copy(world.cloud.position).addScaledVector(dir, (i ? 1 : -1) * Math.min(160, E9.split * 40)); }); }
+  if (E9.slashT > 0) { E9.slashT -= dt; if (E9.slashT <= 0) world.slash.visible = false; }
+  if (E9.pillarT > 0) { E9.pillarT -= dt; E9.pillar.material.opacity = 0.9 * Math.max(0, E9.pillarT / 3); E9.pillar.position.set(P.pos.x, P.pos.y + 205, P.pos.z); if (E9.pillarT <= 0) E9.pillar.visible = false; }
+  if (E9.goldMove) world.goldBeam.position.lerp(new V3(P.pos.x - 70, 130, P.pos.z - 230), Math.min(1, dt * 0.15));
+  if (!E9.onBack && !E9.fly && !E9.held) { c.visible = true; if (E9.stage === "open" || E9.stage === "fight") c.position.lerp(new V3(P.pos.x + (P.pos.x > OCEAN.x + 4 ? -3 : 3), DECK, P.pos.z + 1), Math.min(1, dt * 2)); c.position.y = DECK; c.rotation.y = Math.PI; }
+  E9.tooth.visible = !!S.armHurt;
+  if (E8.moonDisc) { const mp = new V3(P.pos.x + 60, Math.max(150, P.pos.y + 70), P.pos.z - 260); E8.moonDisc.position.copy(mp); E8.moon.position.copy(mp); } // (the moon stays ahead of us)
+  updateTrinity9(dt, t, me);
+  if (E9.stage !== "gold" && E9.stage !== "swing" && E9.stage !== "cut") room.fog = P.pos.y > 50 ? "moon" : null; // above the cloud: the moon's pale sky
+}
+function updateTrinity9(dt, t, me) {
+  const D = DRAGON, b = E9.beast;
+  if (E9.carry) { const want = E9.stage === "fly" && E9.ft > 1 ? beastAt(b, new V3(0, -13, 2)) : beastAt(b, new V3(0, -5, 19)); D.pos.lerp(want, 1 - Math.exp(-dt * 4)); D.yaw = b.yaw; } // (hanging from Cleo's glove)
+  else if (E9.throwT >= 1 && E9.throwT < 3) D.pos.lerp(new V3(OCEAN.x + 46, -5.5, OCEAN.z + 6), Math.min(1, dt * 1.5)); // off the ship
+  else if (E9.back) D.pos.lerp(new V3(OCEAN.x + 30, -5.5, OCEAN.z + 6), Math.min(1, dt * 0.8)); // (and back)
+  D.g.position.copy(D.pos); D.g.rotation.y = D.yaw; D.shadow.visible = false;
+  const hand = new V3(); if (E9.carry) E6.cleo.userData.handR.getWorldPosition(hand);
+  for (const h of D.heads) {
+    const B = dragonWorld(h.base);
+    if (!h.alive) { const end = B.clone().add(new V3(0, -2, 3)); drawNeck(h, B, end, 2); h.head.visible = false; h.stump.visible = true; h.stump.position.copy(end); h.beam.visible = false; continue; }
+    h.head.visible = true; h.stump.visible = false;
+    const restW = dragonWorld(h.rest).add(new V3(Math.sin(t * 0.9 + h.side * 2) * 1.2, Math.sin(t * 1.3 + h.side) * 0.9, 0));
+    let want = restW, look = b ? b.headPos : me, fast = 3, jaw = 0.12;
+    if (E9.throwT >= 0 && E9.throwT < 1.3 && h.col !== "grey") { want = b.headPos.clone(); fast = 6; jaw = 0.8; } // for its throat
+    if (E9.blueLure && h.col === "blue") { want = new V3(P.pos.x + 5, DECK + 5, P.pos.z - 5); fast = 5; }
+    if (E9.greyBeam && E9.chin && h.col === "grey") { want = b.headPos.clone().add(new V3(1.8, 1.3, 0.4)); fast = 4; } // pressed to its skull
+    if (E9.carry) { if (h.col === "green") { want = beastAt(b, new V3(5.6, 6.5, -1.5)); fast = 6; look = want.clone().add(new V3(0, 4, 0)); } else { want = B.clone().add(new V3(Math.sin(t + h.side) * 1.4, -5.5, 1)); look = want.clone().add(new V3(0, -3, 2)); } }
+    h.pos.lerp(want, 1 - Math.exp(-dt * fast)); drawNeck(h, B, h.pos, 7);
+    h.head.position.copy(h.pos); h.head.lookAt(look); h.head.scale.setScalar(1.15); h.jaw.rotation.x += (jaw - h.jaw.rotation.x) * Math.min(1, dt * 10);
+    const beam = E9.greyBeam && h.col === "grey" && !E9.chin; h.beam.visible = beam; // (the first time, it shines from across the deck)
+    if (beam && b) { const from = h.pos.clone(), d = b.headPos.clone().sub(from), len = d.length(); h.beam.position.copy(from).addScaledVector(d, 0.5); h.beam.quaternion.setFromUnitVectors(UP, d.normalize()); h.beam.scale.set(1, len, 1); h.beam.material.color.setHex(0xf0f2f5); }
+    if (h.col === "blue") { if (!E9.blueGlow) { E9.blueGlow = glow(HEX.blue, 10); h.head.add(E9.blueGlow); } E9.blueGlow.visible = !!E9.blueLure; }
+  }
+  E9.leash.visible = !!E9.carry; if (E9.carry) { const gh = D.heads.find(h => h.col === "green"); if (gh) stretch(E9.leash, hand, gh.pos.clone().add(new V3(0, 1.4, 0))); }
+  if (b) { const g = D.heads.find(h => h.col === "grey" && h.alive); b.flare.visible = !!(E9.greyBeam && E9.chin && g); if (b.flare.visible) b.flare.position.copy(g.pos).lerp(b.headPos, 0.5); }
+}
+function voteCard9() { // the show's vote
+  menuOpen = true; menuKind = "vote9";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do I wait for it, or run?</h2>
+    <div class="pausebtns"><button class="btn" data-vote9="a">A: Wait for it. Two golds might open the prison. Dark sword, one good arm.</button>
+    <button class="btn" data-vote9="b">B: Run. On a dragon that can fly. We never learn who it is.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours.</p></div>`;
+  $("menu").hidden = false;
+}
+function castVote9(v) {
+  if (menuKind === "vote9") closeMenu(); if (E9.stage === "done") return;
+  E9.stage = "done"; S.vote9 = v; toast(v === "a" ? "You said: wait for it." : "You said: run.", 4);
+  later(2.4, leaveShip);
+}
+function leaveShip() { // the end of the show, so far
+  if (E6.cleo) E6.cleo.visible = false; if (DRAGON) showDragon(false); E5.notes = [];
+  const b = E9.beast; if (b) { b.g.visible = b.head.visible = b.flare.visible = b.headGlow.visible = false; b.segs.forEach(([s, r]) => { s.visible = r.visible = false; }); }
+  E9.crows.forEach(c => { c.g.visible = false; }); E9.sparkFx.forEach(s => { s.visible = false; }); E9.ropeMesh.visible = E9.pillar.visible = E9.tooth.visible = E9.leash.visible = false;
+  world.ship.visible = false; world.goldBeam.visible = false; world.seaCut.visible = world.slash.visible = false; world.cloud.visible = true; if (world.cloudHalves) world.cloudHalves.forEach(h => { h.visible = false; });
+  S.armHurt = false; showGear();
+  room = null; P.pos.set(LIGHTHOUSE.x + 6, 0, LIGHTHOUSE.z + 8); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); SFX.mood("calm");
+  setQuest(12); endCard();
+}
+function shipHint() {
+  const st = E9.stage;
+  if (st === "fight") return E9.fired.has("f6") ? `Beat it without killing it. ${PRESS} ${KEY.talk} when its head comes down: rope its horn.` : "My knife bounced off its skull.";
+  if (st === "flight") return "The rope held. I wished it hadn't.";
+  if (st === "summon") return `Two greys and a purple. ${PRESS} ${KEY.summon}: summon.`;
+  if (st === "gold") return "The whole sky went gold.";
+  if (st === "swing") return `${PRESS} ${KEY.spin}: swing it once.`;
+  if (st === "cut") return "The cloud in half. The sea in half.";
+  if (st === "fall") return S.armHurt ? "A tooth through my sword arm. I couldn't lift it." : "We fell together.";
+  if (st === "tamed") return "It's ours.";
+  if (st === "fly") return "Same sky as before. This time, I wasn't hanging under it.";
+  return "It's awake.";
+}
 function titleScreen() {
   const saved = load();
   $("boot").innerHTML = `<h1>Geoffrey <span>The Traveler</span></h1>
@@ -4362,8 +5243,8 @@ function titleScreen() {
 function endCard() {
   screenOpen = true; $("cap").style.opacity = 0; capTimer = 0; $("toast").hidden = true; toastTimer = 0; SFX.end();
   $("boot").innerHTML = `<h1>To be <span>continued</span></h1>
-    <p class="lines">A purple is one in a hundred thousand. I was looking at ten. Nobody alive has ever seen a gold. Ten purples and a gold. And my parents are still in a cell.</p>
-    <p>${S.quest >= 9 ? "Do I ride out or hold him back? The comments said ride out. Next: behind the lighthouse, three blue monsters guard a shed. Cleo, Trinity, and my first purple." : S.quest >= 8 ? "Do I spare him or end him? The comments said spare him. Next: he's mine. Cleo, the sea gate, and two hundred eels." : "Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon."}</p>
+    <p class="lines">${S.quest >= 12 ? "That was gold. A summon lights up the sky. Mine went off above the cloud. Nobody saw it but her." : "A purple is one in a hundred thousand. I was looking at ten. Nobody alive has ever seen a gold. Ten purples and a gold. And my parents are still in a cell."}</p>
+    <p>${S.quest >= 12 ? `Do I wait for it, or run? You said: ${S.vote9 === "a" ? "wait for it" : "run"}. The story goes on in the next episode.` : S.quest >= 11 ? "Do I kill it or tame it? The comments said tame it. Next: it's awake." : S.quest >= 10 ? "Do we follow her or go back? The comments said follow her. Next: a mile out to sea, and the sky is full of blue monsters." : S.quest >= 9 ? "Do I ride out or hold him back? The comments said ride out. Next: behind the lighthouse, three blue monsters guard a shed. Cleo, Trinity, and my first purple." : S.quest >= 8 ? "Do I spare him or end him? The comments said spare him. Next: he's mine. Cleo, the sea gate, and two hundred eels." : "Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon."}</p>
     <p>${S.summons} summons, ${S.kills} monsters, ${S.items.filter(n => GEAR[n]).length} pieces of gear.</p>
     <div class="row"><button class="btn" id="keep">Keep exploring</button><button class="btn alt" id="again">Play again</button><a class="btn alt" href="https://www.instagram.com/rarityadventures/" target="_blank" rel="noopener">Watch the show</a></div>`;
   $("screen").hidden = false;
@@ -4425,6 +5306,14 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     headPos: () => DRAGON ? DRAGON.heads.map(h => ({ col: h.col, x: +h.pos.x.toFixed(1), y: +h.pos.y.toFixed(1), z: +h.pos.z.toFixed(1), alive: h.alive })) : [],
     dragonPos: () => DRAGON ? { x: DRAGON.pos.x, z: DRAGON.pos.z } : null,
     ep6: () => ({ stage: E6.stage, kills: E6.kills, air: +E6.air.toFixed(1), halves: !!S.halves, knifeArm: E6.knifeArm, ride: E6.ride, room: room && room.kind, under: !!(room && room.under), heads: DRAGON ? DRAGON.heads.map(h => h.alive) : [], collarOn: !!(DRAGON && DRAGON.heads[0].collarMesh && DRAGON.heads[0].collarMesh.visible), cleo: !!(E6.cleo && E6.cleo.visible), notes: E5.notes.map(n => n[0]), near: near && near.verb }),
+    ep7: () => ({ stage: E7.stage, kills: E7.kills || 0, spiders: E7.spiders.map(s => s.alive), spiderState: E7.spiders.map(s => s.state), heads: DRAGON ? DRAGON.heads.map(h => h.col + (h.alive ? "" : "-")) : [], cloak: has("Purple cloak"), plate: !!(E7.plate && E7.plate.visible), room: room && room.kind, near: near && near.verb, fly: !!E7.fly, notes: E5.notes.map(n => n[0]) }),
+    ep8: () => ({ stage: E8.stage, broken: !!E8.broken, carry: !!E8.carry, helm: has("Blue helm"), cloud: +world.cloud.material.opacity.toFixed(2), ride: !!E8.ride, ship: !!(world.ship && world.ship.visible), gold: !!(world.goldBeam && world.goldBeam.visible), bigAlive: !!(E8.big && E8.big.alive), heads: DRAGON ? DRAGON.heads.filter(h => h.alive).length : 0, near: near && near.verb, y: +P.pos.y.toFixed(1), birdsAt: E8.birds.filter(b => b.alive && b.state === "circle").map(b => Math.round(distXZ(b.pos, P.pos))), notes: E5.notes.map(n => n[0]) }),
+    ep9: () => ({ stage: E9.stage, rope: !!E9.rope, fly: !!E9.fly, sword: has("Gold sword"), lit: !!E9.swordLit, cloudCut: !!(world.cloudHalves && world.cloudHalves[0].visible), armHurt: !!S.armHurt, heads: DRAGON ? DRAGON.heads.filter(h => h.alive).map(h => h.col) : [], onBack: !!E9.onBack, near: near && near.verb, y: +P.pos.y.toFixed(1), notes: E5.notes.map(n => n[0]),
+      light: +E9.light.toFixed(2), awake: !!E9.awake, mast: !!E9.mastDown, crowsDown: E9.crows.filter(c => !c.alive).length, horns: E9.beast ? E9.beast.horn.filter(h => h.visible).length : 0, eyes: E9.beast ? E9.beast.eyes.filter(e => e.visible).length : 0, held: !!E9.held, carry: !!E9.carry, tooth: !!(E9.tooth && E9.tooth.visible),
+      headFirst: E9.beast && E9.vel && E9.vel.lengthSq() > 4 ? new V3(0, 0, 1).applyAxisAngle(UP, E9.beast.yaw).dot(E9.vel) > 0 : null, swordHand: G.goldSword.parent === player.userData.handL ? "left" : "right", fog: (room && room.fog) || "", masts: E9.masts ? E9.masts.length : 0, t: E9.t }),
+    toEp9: () => { closeMenu(); timers.length = 0; S.quest = 11; startEp9(); },
+    toEp8: () => { closeMenu(); timers.length = 0; S.quest = 10; startEp8(); },
+    toEp7: () => { closeMenu(); timers.length = 0; S.quest = 9; startEp7(); },
     toEp6: () => { closeMenu(); timers.length = 0; S.quest = 8; resumeEp6(); },
     eelsLeft: () => E6.eels.filter(e => e.alive).length,
     toCage: () => { S.quest = 6; closeMenu(); timers.length = 0; startEp5(); },
