@@ -284,26 +284,26 @@ const angleLerp = (a, b, k) => { const d = ((b - a + Math.PI) % (Math.PI * 2) + 
 
 // ---------------- the map: town in the middle, woods east and west, the marsh south, the road north over the river to the lighthouse ----------------
 const angDiff = (a, b) => ((a - b + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-const TOWN = { x: 0, z: 0, r: 55 };
-const PRISON = { x: -30, z: -16, hw: 14, hd: 11, h: 20 }; // "Biggest thing in town. No windows, one door."
-const MARSH = { x: 10, z: 150, r: 100 };
-const RIVER_Z = -150, RIVER_W = 22, SEA_Z = -250, LH_Z = -276;
+const TOWN = { x: 0, z: 0, r: 89 };
+const PRISON = { x: -40, z: -30, hw: 24, hd: 17, h: 34 }; // "Biggest thing in town. No windows, one door."
+const MARSH = { x: 10, z: 184, r: 100 };
+const RIVER_Z = -184, RIVER_W = 22, SEA_Z = -284, LH_Z = -310;
 const roadX = z => 6 + Math.sin(z * 0.012) * 10;
 const LIGHTHOUSE = { x: roadX(LH_Z), z: LH_Z };
 const HOLE = { x: LIGHTHOUSE.x + 12, z: LH_Z + 5 };
 const BRIDGE_X = roadX(RIVER_Z), GAP = 4.5, BANK = 13, DECK_Y = 0.7, WATER_Y = -1.0;
-const WET_ROAD = [[-130, -68], [-214, -172]], ROAD_MARSH = -0.95, ROAD_WATER_Y = -0.62; // where the road crosses open water
+const WET_ROAD = [[-164, -102], [-248, -206]], ROAD_MARSH = -0.95, ROAD_WATER_Y = -0.62; // where the road crosses open water
 const PRISON_DOOR = { x: PRISON.x + PRISON.hw + 1.8, z: PRISON.z }; // the one door, on the side facing town
 // the town wall, with a gate toward the road, the marsh, and each wood
-const WALL_R = 61, WALL_T = 1.8;
-const GATES = [{ x: roadX(-61), z: -61 }, { x: 8, z: 61 }, { x: 61, z: -4 }, { x: -56.5, z: 23 }].map(g => ({ a: Math.atan2(g.x, g.z), half: 5.5 / WALL_R }));
+const WALL_R = 95, WALL_T = 1.8;
+const GATES = [{ x: roadX(-WALL_R), z: -WALL_R }, { x: 8, z: WALL_R }, { x: WALL_R, z: -4 }, { x: -WALL_R * 0.927, z: WALL_R * 0.377 }].map(g => ({ a: Math.atan2(g.x, g.z), half: 5.5 / WALL_R }));
 const inGate = (x, z) => GATES.some(g => Math.abs(angDiff(Math.atan2(x, z), g.a)) < g.half);
 const wallAt = (x, z, pad = 0) => { const d = Math.hypot(x, z); return Math.abs(d - WALL_R) < WALL_T / 2 + pad && !inGate(x, z); };
 const STAGE = { x: -1, z: 15 }; // the summoning stage in the square
-const HOME = { x: 32, z: 16 }, LANDLORD = { x: -8, z: 34 }, DRAIN = { x: -18, z: 76 };
+const HOME = { x: 32, z: 16 }, LANDLORD = { x: -8, z: 34 }, DRAIN = { x: -18, z: 110 };
 // where you wake up after going down: just inside town (monsters never come in), on the side you were fighting
-const HOME_SPOT = { x: HOME.x + 2, z: HOME.z + 4 }, MARSH_EDGE = { x: 6, z: 52 }, ROAD_START = { x: roadX(-45), z: -45 };
-const GROVES = [{ x: 98, z: -6 }, { x: -98, z: 40 }, { x: 205, z: 45 }, { x: -200, z: 150 }]; // the woods with a deadwood in them
+const HOME_SPOT = { x: HOME.x + 2, z: HOME.z + 4 }, MARSH_EDGE = { x: 6, z: 86 }, ROAD_START = { x: roadX(-79), z: -79 };
+const GROVES = [{ x: 132, z: -6 }, { x: -132, z: 40 }, { x: 215, z: 45 }, { x: -205, z: 160 }]; // the woods with a deadwood in them
 const HOUSE = { x: 5000, z: 5000, hw: 4.4, hd: 3.6, blocks: [] }; // inside a house: one room, dressed a little differently each time
 const PIT = { x: 3000, z: 3000, r: 15 }, SINK = { x: 2000, z: 2000, r: 12.5 }, VISIT = { x: 4000, z: 4000, r: 5 };
 const PIT_START = { x: PIT.x, z: PIT.z + PIT.r - 3 }, PIT_DRAIN = { x: PIT.x, z: PIT.z - PIT.r + 1 }, BUCKET = { x: PIT.x + 2.4, z: PIT.z + PIT.r - 7 };
@@ -332,7 +332,7 @@ function heightAt(x, z) {
 }
 const onDeck = (x, z) => Math.abs(x - BRIDGE_X) < 3 && Math.abs(z - RIVER_Z) <= BANK && Math.abs(z - RIVER_Z) >= GAP;
 let room = null; // the small places Geoffrey ends up inside: the visiting room, the pit, a sinkhole, the mother
-const onBoard = (x, z) => Math.abs(x - roadX(z)) < 2.7 && z < -63 && z > LH_Z + 15 && Math.abs(z - RIVER_Z) >= GAP; // on the boardwalk's planks
+const onBoard = (x, z) => Math.abs(x - roadX(z)) < 2.7 && z < -WALL_R - 2 && z > LH_Z + 15 && Math.abs(z - RIVER_Z) >= GAP; // on the boardwalk's planks
 function groundAt(x, z) { if (room) return 0; return onDeck(x, z) || onBoard(x, z) ? Math.max(DECK_Y, heightAt(x, z)) : heightAt(x, z); }
 function blockedWater(x, z) {
   if (onDeck(x, z) || onBoard(x, z) || heightAt(x, z) >= -0.9) return false;
@@ -610,7 +610,7 @@ document.addEventListener("visibilitychange", () => { SFX.pause(document.hidden)
 const PAD = 0.024; // how thick the grey outline is
 const SIDES = ["L", "R"];
 function figure(o = {}) {
-  const g = new THREE.Group(), body = new THREE.Group(), mat = lam(o.color || HEX.ink), line = o.rim !== false, limbLine = line && !o.cheap; g.add(body);
+  const g = new THREE.Group(), body = new THREE.Group(), mat = lam(o.color || HEX.ink), line = o.rim !== false, limbLine = line && !o.cheap, accLine = limbLine; g.add(body);
   const joint = (parent, x, y, z = 0) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
   const rod = (parent, r, bone, r2 = r, y = -bone / 2, outline = line) => { // one rounded piece hanging from its joint, with its outline
     const m = new THREE.Mesh(cap(r, bone + r + r2, r2), mat); m.position.y = y; parent.add(m);
@@ -649,23 +649,23 @@ function figure(o = {}) {
   if (o.spikes) { // Geoffrey's crown of spikes: tall in the middle, smaller toward the sides
     for (const [phi, h, r] of [[0.05, 0.78, 0.1], [-0.36, 0.56, 0.09], [0.42, 0.6, 0.09], [-0.7, 0.3, 0.07], [0.74, 0.28, 0.07]]) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), mat), sx = Math.sin(phi), cy = Math.cos(phi);
-      c.position.set(sx * (0.46 + h * 0.42), 2.3 + cy * (0.46 + h * 0.42), -0.04); c.rotation.z = -phi; hi.add(c);
+      c.position.set(sx * (0.46 + h * 0.42), 2.3 + cy * (0.46 + h * 0.42), -0.04); c.rotation.z = -phi; hi.add(c); if (accLine) rim(c, 1.16); // the grey outline runs round every spike of his hair
     }
   }
   if (o.scarf) { // Dad's scarf: a grey wrap at the neck, a short end in front, and a wide end down his back that streams out when he runs
     const sm = lam(0xb9bec4);
     const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.06, 6, 14), sm); wrap.rotation.x = Math.PI / 2; wrap.position.y = 2.36;
     const end = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.04), sm); end.position.set(-0.07, 2.14, 0.13); end.rotation.z = 0.1;
-    body.add(wrap, end);
+    body.add(wrap, end); if (accLine) { rim(wrap, 1.12); rim(end, 1.18); }
     tail = []; let at = joint(body, 0, 2.37, -0.15); // three links, each hanging from the one above
     for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.25 - i * 0.025, 0.31, 0.03), sm); m.position.y = -0.155; at.add(m); tail.push(at);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.25 - i * 0.025, 0.31, 0.03), sm); m.position.y = -0.155; at.add(m); if (accLine) rim(m, 1.12); tail.push(at);
       if (i < 2) at = joint(at, 0, -0.31);
     }
   }
   if (o.flatcap) { // Dad's flat cap
     const cm = lam(0x9aa0a7), c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.53, 0.16, 14), cm); c.position.set(0, 2.72, -0.03); c.rotation.x = -0.12;
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.3), cm); brim.position.set(0, 2.66, 0.46); hi.add(c, brim);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.3), cm); brim.position.set(0, 2.66, 0.46); hi.add(c, brim); if (accLine) { rim(c, 1.08); rim(brim, 1.1); }
   }
   if (o.beret) { // the old man: red cap, white beard, white brows
     const red = lam(0xc0443c), wm = lam(0xf1f2f3);
@@ -673,7 +673,7 @@ function figure(o = {}) {
     const brim = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.06, 6, 16), red); brim.rotation.x = Math.PI / 2; brim.position.y = 2.5;
     const beard = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.95, 9), wm); beard.rotation.x = Math.PI; beard.position.set(0, 1.93, 0.3);
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.06), wm); brow.position.set(0, 2.53, 0.46);
-    hi.add(c, brim, beard, brow);
+    hi.add(c, brim, beard, brow); if (accLine) { rim(c, 1.07); rim(beard, 1.08); }
   }
   if (o.hood) { // Mom: a white hood around her face and a long white dress
     const wm = new THREE.MeshLambertMaterial({ color: 0xe8eaed, side: THREE.DoubleSide });
@@ -685,7 +685,7 @@ function figure(o = {}) {
     const wm = lam(0xf2f3f5);
     const top = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), wm); top.position.y = 2.33;
     const sweep = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.0, 6), wm); sweep.position.set(0.08, 2.86, -0.18); sweep.rotation.set(-1.15, 0, -0.4); sweep.scale.set(1.25, 1, 0.55);
-    hi.add(top, sweep);
+    hi.add(top, sweep); if (accLine) { rim(top, 1.07); rim(sweep, 1.1); }
   }
   if (o.cape) { const c = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.45), new THREE.MeshLambertMaterial({ color: o.cape, side: THREE.DoubleSide })); c.position.set(0, 1.62, -0.17); c.rotation.x = 0.1; body.add(c); }
   if (o.armor) { // the guards, like the show: a rounded bell of a helmet over the whole head, a spike on top, a seam down the
@@ -698,9 +698,9 @@ function figure(o = {}) {
     const eyeW = basic(0xf4f5f7), e1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.055, 0.02), eyeW); e1.position.set(-0.15, 2.36, 0.648); const e2 = e1.clone(); e2.position.x = 0.15;
     const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.36, 1.3, 10, 1, true), new THREE.MeshLambertMaterial({ color: 0xb6bac0, side: THREE.DoubleSide })); tab.position.y = 1.68;
     hi.add(bell, spike, seam, visor, e1, e2); body.add(tab);
-    if (line) rim(bell, 1.05);
+    if (line) { rim(bell, 1.05); rim(spike, 1.14); }
   }
-  if (o.tophat) { const hm = lam(0x1a1b1e); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 14), hm); b.position.y = 2.74; const t = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.62, 14), hm); t.position.y = 3.07; hi.add(b, t); }
+  if (o.tophat) { const hm = lam(0x1a1b1e); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 14), hm); b.position.y = 2.74; const t = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.62, 14), hm); t.position.y = 3.07; hi.add(b, t); if (accLine) { rim(b, 1.06); rim(t, 1.06); } }
   g.userData = { legL, legR, shinL, shinR, footL, footR, armL, armR, foreL, foreR, handL, handR, torso, head, mat, body, headInner: hi, tail,
     hold: Object.assign({ L: "free", R: "free" }, o.hold), items: {} };
   if (o.scale) g.scale.setScalar(o.scale);
@@ -971,7 +971,7 @@ function okSpot(x, z) {
   const branchG = new THREE.CylinderGeometry(0.025, 0.075, 1, 4); branchG.translate(0, 0.5, 0);
   const mat = lam(0x2b2d31), trunks = new THREE.InstancedMesh(trunkG, mat, N), branches = new THREE.InstancedMesh(branchG, mat, N * 5);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new V3(), p = new V3();
-  const woods = [...GROVES, { x: -40, z: 105 }, { x: 70, z: 95 }, { x: -60, z: -110 }, { x: 70, z: -115 }, { x: -50, z: -200 }, { x: 60, z: -205 },
+  const woods = [...GROVES, { x: -40, z: 139 }, { x: 70, z: 129 }, { x: -60, z: -144 }, { x: 70, z: -149 }, { x: -50, z: -234 }, { x: 60, z: -239 },
     { x: 190, z: -80 }, { x: -190, z: -60 }, { x: 150, z: 250 }, { x: -150, z: 300 }, { x: 320, z: 120 }, { x: -320, z: 40 }, { x: 280, z: 340 }, { x: -300, z: 260 }, { x: 0, z: 330 }, { x: 340, z: -140 }];
   let n = 0, nb = 0, tries = 0;
   while (n < N && tries < 16000) {
@@ -1051,7 +1051,8 @@ const PUDDLE = canvasTex(128, 128, (x, w) => { const g = x.createRadialGradient(
 })();
 // grey clapboard houses with white window frames and dark gabled roofs, like Geoffrey's street in episode 1
 const CLAP = canvasTex(64, 64, (x, w, h) => { x.fillStyle = "#a3a6ab"; x.fillRect(0, 0, w, h); x.fillStyle = "#86898e"; for (let y = 0; y < h; y += 8) x.fillRect(0, y, w, 2); });
-const ROOF = lam(0xdfe2e6), FRAME = basic(0xe9ebed), windowMats = []; // snow on every roof, like the show's town
+const ROOF = lam(0xdfe2e6), FRAME = basic(0xe9ebed), windowMats = [], TRIM = new THREE.MeshBasicMaterial({ vertexColors: true }), WINDOW = new THREE.MeshBasicMaterial({ color: 0x4a4d52 });
+windowMats.push(WINDOW); // snow on every roof, like the show's town
 const RENT_SIGN = canvasTex(128, 160, (x, w, h) => {
   x.fillStyle = "#efeee9"; x.fillRect(0, 0, w, h); x.strokeStyle = "#2b2d31"; x.lineWidth = 3; x.strokeRect(6, 6, w - 12, h - 12);
   x.fillStyle = "#1d1f23"; x.textAlign = "center"; x.font = "bold 44px Impact, 'Arial Black', sans-serif"; x.fillText("RENT", w / 2, 62);
@@ -1063,28 +1064,53 @@ function house(x, z, rot, w = 8, d = 7, sign) {
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ map: CLAP })); body.position.y = h / 2;
   const rr = (d + 0.8) / 1.732, roof = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, w + 0.7, 3, 1, false, Math.PI / 2), ROOF);
   roof.rotation.z = Math.PI / 2; roof.position.y = h + rr * 0.5;
-  const winM = new THREE.MeshBasicMaterial({ color: 0x4a4d52 });
-  const winF = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.35), FRAME); winF.position.set(w / 4, 2.9, d / 2 + .02);
-  const win = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.0), winM); win.position.set(w / 4, 2.9, d / 2 + .04);
-  const bar1 = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 1.0), FRAME); bar1.position.set(w / 4, 2.9, d / 2 + .05);
-  const bar2 = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.08), FRAME); bar2.position.set(w / 4, 2.9, d / 2 + .05);
-  const doorF = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.75), FRAME); doorF.position.set(-w / 5, 1.37, d / 2 + .02);
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.5), basic(0x3a3d42)); door.position.set(-w / 5, 1.25, d / 2 + .04);
-  g.add(body, roof, winF, win, bar1, bar2, doorF, door);
+  const trim = new THREE.Mesh(merged([
+    [new THREE.PlaneGeometry(1.5, 1.35), new V3(w / 4, 2.9, d / 2 + .02), null, 0xe9ebed], [new THREE.PlaneGeometry(0.08, 1.0), new V3(w / 4, 2.9, d / 2 + .05), null, 0xe9ebed],
+    [new THREE.PlaneGeometry(1.15, 0.08), new V3(w / 4, 2.9, d / 2 + .05), null, 0xe9ebed], [new THREE.PlaneGeometry(1.7, 2.75), new V3(-w / 5, 1.37, d / 2 + .02), null, 0xe9ebed],
+    [new THREE.PlaneGeometry(1.35, 2.5), new V3(-w / 5, 1.25, d / 2 + .04), null, 0x3a3d42]], false), TRIM);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.0), WINDOW); win.position.set(w / 4, 2.9, d / 2 + .04);
+  g.add(body, roof, trim, win);
   if (sign) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.05), new THREE.MeshBasicMaterial({ map: sign })); s.position.set(-w / 5, 1.55, d / 2 + .06); g.add(s); }
   g.position.set(x, heightAt(x, z), z); g.rotation.y = rot; scene.add(g);
   const lx = -w / 5, lz = d / 2 + 1.0; // just outside the front door
   houses.push({ x: x + lx * Math.cos(rot) + lz * Math.sin(rot), z: z - lx * Math.sin(rot) + lz * Math.cos(rot), rot });
-  windowMats.push(winM);
   const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot));
   addCollider({ x, z, hw: c * w / 2 + s * d / 2 + .2, hd: s * w / 2 + c * d / 2 + .2 });
 }
 (function town() {
   house(HOME.x, HOME.z - 6, 0);
   house(LANDLORD.x, LANDLORD.z - 6, 0, 9, 7, RENT_SIGN);
-  [[18, -22, .3], [36, -8, 1.2], [-22, -44, -.2], [-30, 22, .6], [20, 42, 2.9], [40, 28, 1.9], [-27, 40, 2.6], [8, -42, .1]].forEach(([x, z, r]) => house(x, z, r));
+  [[18, -22, .3], [36, -8, 1.2], [-30, -62, 0], [-30, 22, .6], [20, 42, 2.9], [40, 28, 1.9], [-27, 40, 2.6], [8, -42, .1]].forEach(([x, z, r]) => house(x, z, r));
+  // the show's town is big: streets of houses out to every gate, facing the street
+  const H = Math.PI / 2;
+  [[-6, 60, H], [-6, 72, H], [-6, 83, H], [22, 60, -H], [22, 72, -H], [22, 83, -H], // the street to the marsh gate
+   [-18, -60, H], [-18, -72, H], [-18, -84, H], [14, -60, -H], [14, -72, -H], [14, -84, -H], // the street to the north road
+   [60, -18, 0], [71, -18, 0], [82, -18, 0], [60, 10, Math.PI], [71, 10, Math.PI], [82, 10, Math.PI], // the east street
+   [-50, 22, 0], [-62, 22, 0], [-73, 22, 0], [-50, 48, Math.PI], [-62, 48, Math.PI], [-71, 48, Math.PI]] // the west street
+    .forEach(([x, z, r]) => house(x, z, r));
+  [[-40, 70], [60, -55], [-60, -70], [40, 72], [-82, -15]].forEach(([x, z]) => house(x, z, Math.atan2(-x, -z)));
+  // the skyline behind the stage: tall narrow buildings with steep roofs
+  const CLAP_TALL = CLAP.clone(); CLAP_TALL.needsUpdate = true; CLAP_TALL.repeat.set(1, 4);
+  [[36, -78, 26], [78, 30, 30], [-58, 66, 24], [55, 55, 32], [-80, -40, 28]].forEach(([x, z, h]) => {
+    const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(7, h, 7), new THREE.MeshLambertMaterial({ map: CLAP_TALL })); body.position.y = h / 2;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 9, 4), ROOF); roof.position.y = h + 4.5; roof.rotation.y = Math.PI / 4;
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.6), WINDOW); win.position.set(0, h - 4, 3.52);
+    g.add(body, roof, win); g.position.set(x, heightAt(x, z), z); g.rotation.y = Math.atan2(-x, -z); scene.add(g);
+    addCollider({ x, z, hw: 3.9, hd: 3.9 });
+  });
+  { // the cage on wheels they took Dad away in (episode 1)
+    const g = new THREE.Group(), wood = lam(0x4a4540), iron = lam(0x2a2c30), x = 30, z = -48;
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.25, 4.2), wood); bed.position.y = 1.1;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.15, 4.2), wood); top.position.y = 3.6; g.add(bed, top);
+    const bars = [];
+    for (const sx of [-1.25, 1.25]) for (let k = 0; k <= 6; k++) bars.push([new THREE.CylinderGeometry(0.04, 0.04, 2.4, 5), new V3(sx, 2.35, -2 + k * 0.667)]);
+    for (const sz of [-2.05, 2.05]) for (let k = 1; k < 4; k++) bars.push([new THREE.CylinderGeometry(0.04, 0.04, 2.4, 5), new V3(-1.25 + k * 0.625, 2.35, sz)]);
+    g.add(new THREE.Mesh(merged(bars, false), iron));
+    for (const sx of [-1.45, 1.45]) for (const sz of [-1.4, 1.4]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 14), iron); wh.rotation.z = Math.PI / 2; wh.position.set(sx, 0.62, sz); g.add(wh); }
+    g.position.set(x, heightAt(x, z), z); g.rotation.y = 0.4; scene.add(g); addCollider({ x, z, r: 2.6 });
+  }
   // the prison: one huge dark block of panels, no windows, one door
-  const PANEL = canvasTex(64, 64, (x, w, h) => { x.fillStyle = "#43464c"; x.fillRect(0, 0, w, h); x.fillStyle = "#35383d"; for (let y = 0; y < h; y += 16) x.fillRect(0, y, w, 3); }, 1, 3);
+  const PANEL = canvasTex(64, 64, (x, w, h) => { x.fillStyle = "#43464c"; x.fillRect(0, 0, w, h); x.fillStyle = "#35383d"; for (let y = 0; y < h; y += 16) x.fillRect(0, y, w, 3); }, 2, 6);
   const block = new THREE.Mesh(new THREE.BoxGeometry(PRISON.hw * 2, PRISON.h, PRISON.hd * 2), new THREE.MeshLambertMaterial({ map: PANEL }));
   block.position.set(PRISON.x, PRISON.h / 2, PRISON.z); scene.add(block);
   const fx = PRISON.x + PRISON.hw, jamb = lam(0x7b7f86);
@@ -1115,12 +1141,12 @@ function house(x, z, rot, w = 8, d = 7, sign) {
       const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 9, 3.4), wm); tower.position.set(x, y + 4.2, z); tower.rotation.y = a; scene.add(tower);
       const lamp = glow(HEX.lantern, 3.2); lamp.position.set(x * 0.97, y + 4.5, z * 0.97); scene.add(lamp);
     }
-    const doorM = lam(0x5d544a), bandM = lam(0x2e2d2b);
+    const GATE_M = new THREE.MeshLambertMaterial({ vertexColors: true });
     for (const gt of GATES) for (const sd of [-1, 1]) { // big wooden doors, standing open into town
       const ha = gt.a + sd * gt.half, hx = Math.sin(ha) * (WALL_R - 0.7), hz = Math.cos(ha) * (WALL_R - 0.7), leaf = new THREE.Group();
       leaf.position.set(hx, heightAt(hx, hz), hz); leaf.rotation.y = ha - sd * 1.3;
-      const board = new THREE.Mesh(new THREE.BoxGeometry(5.2, 6.4, 0.25), doorM); board.position.set(-sd * 2.6, 3.2, 0); leaf.add(board);
-      for (const by of [1.1, 3.2, 5.3]) { const band = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.2, 0.32), bandM); band.position.set(-sd * 2.6, by, 0); leaf.add(band); }
+      leaf.add(new THREE.Mesh(merged([[new THREE.BoxGeometry(5.2, 6.4, 0.25), new V3(-sd * 2.6, 3.2, 0), null, 0x5d544a],
+        ...[1.1, 3.2, 5.3].map(by => [new THREE.BoxGeometry(5.2, 0.2, 0.32), new V3(-sd * 2.6, by, 0), null, 0x2e2d2b])], false), GATE_M)); // one piece per door
       scene.add(leaf); leaf.updateMatrixWorld(true);
       for (const f of [0.2, 0.5, 0.8]) { const v = new V3(-sd * 5.2 * f, 0, 0).applyMatrix4(leaf.matrixWorld); addCollider({ x: v.x, z: v.z, r: 0.45 }); }
     }
@@ -1160,7 +1186,7 @@ function house(x, z, rot, w = 8, d = 7, sign) {
   // the road nobody uses: a wooden boardwalk from the north gate, over the bridge with no middle, out to the lighthouse
   {
     const wood = lam(0x6f6455), postM = lam(0x3a3631), zs = [];
-    for (let z = -63; z > RIVER_Z + BANK; z -= 1.1) zs.push(z);
+    for (let z = -WALL_R - 2; z > RIVER_Z + BANK; z -= 1.1) zs.push(z);
     for (let z = RIVER_Z + BANK; z >= RIVER_Z + GAP; z -= 1.1) zs.push(z);
     for (let z = RIVER_Z - GAP; z >= RIVER_Z - BANK; z -= 1.1) zs.push(z);
     for (let z = RIVER_Z - BANK - 1.1; z > LH_Z + 15; z -= 1.1) zs.push(z);
@@ -1501,14 +1527,15 @@ const prisonLoop = loop(PRISON.x - PRISON.hw - 5, PRISON.z - PRISON.hd - 5, PRIS
 guard(prisonLoop, 2.4, 0);
 guard(prisonLoop, 2.4, 70);
 guard(t => ({ x: -2 + Math.sin(t) * 14, z: 4 + Math.cos(t * 0.5) * 3 }), 0.25);
-guard(t => ({ x: roadX(-50) + Math.sin(t) * 9, z: -50 }), 0.3);
+guard(t => ({ x: roadX(-84) + Math.sin(t) * 9, z: -84 }), 0.3);
 
 // ---------------- the town is busy, like episode 1: people in the street, a crowd at the stage, hunters out in the woods ----------------
 const LOOKS = [{ spikes: true }, { flatcap: true }, { hair: true }, { tophat: true }, {}, { cape: 0x8e9298 }, { spikes: true, cape: 0x5d6168 }, { flatcap: true, cape: 0x8e9298 }];
 const CROWD_LINES = ["The thief's kid is here. Watch your stuff.", "A thousand summons. Fifty greens and one blue. Must be nice.", "I got a grey. A spoon. Nine years of waiting for a spoon.",
   "My cousin got a green on her first try. One in twenty.", "Don't summon in front of the guards. Not unless it's grey. They don't care about grey.", "Nobody alive has ever seen a gold.",
   "The hounds come up out of the marsh at night. Stay inside the wall.", "Rent's three sparks. Same as last month. Same as every month.", "Your dad said he got a purple on his first try. Sure he did."];
-const STREETS = [[[0, -10], [0, -30]], [[10, 20], [25, 25]], [[-12, -2], [12, -2]], [[-18, 47], [4, 49]], [[44, 0], [48, 15]], [[-40, 5], [-48, 15]], [[15, -35], [30, -30]], [[-10, -40], [-5, -55]]];
+const STREETS = [[[0, -10], [0, -30]], [[10, 20], [25, 25]], [[-12, -2], [12, -2]], [[-18, 47], [4, 49]], [[44, 0], [48, 15]], [[-40, 5], [-48, 15]], [[15, -35], [30, -30]], [[-10, -40], [-5, -55]],
+  [[8, 52], [8, 88]], [[0, -55], [-2, -88]], [[55, -4], [88, -4]], [[-40, 32], [-82, 36]], [[30, 60], [30, 85]], [[50, -30], [80, -30]], [[-60, 5], [-80, 10]]];
 const townsfolk = STREETS.map(([a, b], i) => {
   const g = figure(Object.assign({ cheap: true }, LOOKS[i % LOOKS.length])); scene.add(g);
   return { g, a, b, k: Math.random(), dir: Math.random() < 0.5 ? 1 : -1, speed: rand(1.1, 1.6) / Math.hypot(b[0] - a[0], b[1] - a[1]), shadow: blob(0.55), t0: rand(0, 6), pos: new V3() };
@@ -1529,13 +1556,14 @@ function updateTownsfolk(dt, t) {
     if (!near) { w.k += w.dir * w.speed * dt; if (w.k > 1 || w.k < 0) { w.k = clamp(w.k, 0, 1); w.dir *= -1; } }
     const x = w.a[0] + (w.b[0] - w.a[0]) * w.k, z = w.a[1] + (w.b[1] - w.a[1]) * w.k;
     w.pos.set(x, heightAt(x, z), z); w.g.position.copy(w.pos); w.shadow.position.set(x, w.pos.y + 0.05, z);
+    w.g.visible = w.shadow.visible = distXZ(w.pos, camera.position) < 75; // far people aren't drawn (the mist hides them anyway)
     const want = near ? Math.atan2(P.pos.x - x, P.pos.z - z) : Math.atan2((w.b[0] - w.a[0]) * w.dir, (w.b[1] - w.a[1]) * w.dir);
     w.g.rotation.y = angleLerp(w.g.rotation.y, want, Math.min(1, dt * 6));
     walkAnim(w.g, t + w.t0, !near, false, dt);
   }
   const day = S.daylight > 0.4;
   for (const h of hunters) {
-    h.g.visible = h.shadow.visible = day && !room; if (!h.g.visible) continue;
+    h.g.visible = h.shadow.visible = day && !room && distXZ(h.pos, camera.position) < 90; if (!(day && !room)) continue;
     h.off = h.off || new V3(); const m = nearestMonster(h.pos, 16); // hunters back off from monsters
     if (m) { const away = new V3(h.pos.x - m.pos.x, 0, h.pos.z - m.pos.z).normalize(); h.off.addScaledVector(away, 5.5 * dt); } else { h.off.multiplyScalar(Math.pow(0.5, dt)); h.a += h.sp * dt; }
     const x = h.c.x + Math.cos(h.a) * h.r + h.off.x, z = h.c.z + Math.sin(h.a) * h.r + h.off.z;
@@ -1672,9 +1700,9 @@ const watchers = [];
 let roadSpawned = false;
 function spawnRoad() {
   if (roadSpawned) return; roadSpawned = true;
-  [[-6, -96, 1], [7, -101, 1], [-1, -110, 3]].slice(S.thingKills).forEach(([dx, z, hp]) => addEnemy("thing", roadX(z) + dx, z, hp));
+  [[-6, -130, 1], [7, -135, 1], [-1, -144, 3]].slice(S.thingKills).forEach(([dx, z, hp]) => addEnemy("thing", roadX(z) + dx, z, hp));
   [-9, 0, 9].forEach((dx, i) => {
-    const b = houndBody(1.5, 1.3), z = -128;
+    const b = houndBody(1.5, 1.3), z = -162;
     watchers.push(Object.assign(b, { pos: new V3(roadX(z) + dx, 0, z), side: i - 1, shadow: blob(0.85) }));
   });
 }
@@ -1751,7 +1779,7 @@ const crows = (() => { // black crows circling over the woods, lifting higher wh
   const n = 60 + fields.length * 6, geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.2, -0.6, 0.06, -0.12, 0, 0, -0.22, 0, 0, 0.2, 0, 0, -0.22, 0.6, 0.06, -0.12], 3)); geo.computeVertexNormals();
   const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x15171b, side: THREE.DoubleSide }), n); mesh.frustumCulled = false; scene.add(mesh);
-  const spots = [...GROVES, { x: -40, z: 105 }, { x: 70, z: 95 }, { x: -60, z: -110 }, { x: 70, z: -115 }, { x: 10, z: 150 }, { x: 190, z: -80 }, { x: -190, z: -60 }, { x: 150, z: 250 }];
+  const spots = [...GROVES, { x: -40, z: 139 }, { x: 70, z: 129 }, { x: -60, z: -144 }, { x: 70, z: -149 }, { x: 10, z: 184 }, { x: 190, z: -80 }, { x: -190, z: -60 }, { x: 150, z: 250 }];
   const birds = Array.from({ length: n }, (_, i) => ({ c: spots[i % spots.length], r: rand(8, 24), a: rand(0, 6.3), h: rand(21, 30), sp: rand(0.25, 0.5) * (Math.random() < 0.5 ? -1 : 1), ph: rand(0, 6), lift: 0, perch: i % 2 === 0, air: 0, fly: 0 }));
   for (const f of fields) for (let k = 0; k < 6; k++) birds.push({ c: f, r: rand(0.8, 4.5), a: rand(0, 6.3), h: rand(14, 22), sp: rand(0.6, 1.0) * (Math.random() < 0.5 ? -1 : 1), ph: rand(0, 6), lift: 0, perch: true, air: 0, fly: 0, spread: rand(8, 16) });
   return { mesh, birds, spots: [...spots, ...fields], m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), s: new THREE.Vector3(), p: new THREE.Vector3() };
@@ -2810,7 +2838,7 @@ function updateGuards(dt, t) {
     }
     g.pos.y = groundAt(g.pos.x, g.pos.z);
     g.g.position.copy(g.pos); g.g.rotation.y = g.yaw; walkAnim(g.g, g.state === "chase" || g.fleeing ? t : t * 0.8 + g.t * 3, true, g.state === "chase" || !!g.fleeing, dt);
-    g.shadow.position.set(g.pos.x, g.pos.y + .05, g.pos.z);
+    g.shadow.position.set(g.pos.x, g.pos.y + .05, g.pos.z); g.g.visible = g.shadow.visible = distXZ(g.pos, camera.position) < 90;
   }
 }
 const angleDiff = (a, b) => ((a - b + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -2928,7 +2956,7 @@ function updatePeople(dt, t) {
   near = null; let nd = 1e9;
   for (const th of things) {
     const shown = th.shown();
-    if (th.g) th.g.visible = th.shadow.visible = shown;
+    if (th.g) th.g.visible = th.shadow.visible = shown && distXZ(th.pos, camera.position) < 85;
     if (!shown || room) continue;
     const d = distXZ(th.pos, P.pos);
     if (d < th.range && d < nd && !(th === mom && mom.mode === "scene")) { nd = d; near = th; }
@@ -3221,7 +3249,7 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     setCam: (y, p) => { camYaw = y; if (p != null) camPitch = p; }, look: (y, p) => { camYaw = y; if (p != null) camPitch = p; updateCamera(10); },
     bed: () => SFX.bedLevel(), mood: () => lastMood,
     narrated: () => VOICE.said(), people: () => townsfolk.length + crowd.length + hunters.length, birds: () => crows.birds.length,
-    wanted: () => !!S.wanted, birdsResting: () => crows.birds.filter(b => b.perch && b.air < 0.05).length,
+    wanted: () => !!S.wanted, wallR: () => WALL_R, prisonH: () => PRISON.h, birdsResting: () => crows.birds.filter(b => b.perch && b.air < 0.05).length,
     barks: () => barkCount, event: r => startEvent(r), evPhase: () => ev ? ev.phase : "none", evCount: () => evCount, spiders: () => enemies.filter(e => e.kind === "spider" && e.alive).length,
     skipIntro: () => { if (!$("intro").hidden) $("introSkip").click(); },
     pose: (t, run) => { debugPose = t == null ? null : { t, run: !!run }; }, force: r => { forceRoll = r; },
