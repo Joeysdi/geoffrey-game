@@ -383,7 +383,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 700);
 // the show's world: misty neutral greys by day, a deep blue-grey at night, one glowing colour at a time
 const FOG = { day: new THREE.Color(0xc2c4c7), night: new THREE.Color(0x34415f), pit: new THREE.Color(0x17181b),
-  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28), sea: new THREE.Color(0x1d2a33), under: new THREE.Color(0x0d4651), shore: new THREE.Color(0xb3b7bc), rough: new THREE.Color(0x4b525c), black: new THREE.Color(0x05070a), ocean: new THREE.Color(0x7c848e), ship: new THREE.Color(0x6f7782), gold: new THREE.Color(0xd9b84a), moon: new THREE.Color(0xb4b2c4) };
+  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28), sea: new THREE.Color(0x1d2a33), under: new THREE.Color(0x0d4651), shore: new THREE.Color(0xb3b7bc), rough: new THREE.Color(0x4b525c), black: new THREE.Color(0x05070a), ocean: new THREE.Color(0x7c848e), ship: new THREE.Color(0x6f7782), gold: new THREE.Color(0xd9b84a), moon: new THREE.Color(0xb4b2c4), cell: new THREE.Color(0x6a6e75), goldcell: new THREE.Color(0xb39f66) };
 scene.fog = new THREE.Fog(FOG.day.clone(), 16, 160);
 scene.background = scene.fog.color;
 const hemi = new THREE.HemisphereLight(0xf2f4f6, 0x55585e, 0.95); scene.add(hemi);
@@ -560,8 +560,8 @@ const SFX = (() => {
     spark(rank) { // the chime climbs while you keep picking them up
       if (!ok("spark", .06)) return;
       const t = ctx.currentTime; combo = t - comboT < 1.2 ? Math.min(combo + 1, 12) : 0; comboT = t;
-      const base = { grey: 660, green: 880, blue: 988, purple: 1046 }[rank] * Math.pow(2, combo / 12);
-      ({ grey: [1], green: [1, 1.5], blue: [1, 1.5, 2], purple: [1, 1.5, 2, 2.52] })[rank].forEach((m, i) => tone({ type: "triangle", f: base * m, dur: .16, vol: .13, at: i * .05 }));
+      const base = { grey: 660, green: 880, blue: 988, purple: 1046, gold: 1318 }[rank] * Math.pow(2, combo / 12);
+      ({ grey: [1], green: [1, 1.5], blue: [1, 1.5, 2], purple: [1, 1.5, 2, 2.52], gold: [1, 1.5, 2, 2.52, 3] })[rank].forEach((m, i) => tone({ type: "triangle", f: base * m, dur: .16, vol: .13, at: i * .05 }));
     },
     charge() { if (!ok("charge")) return; tone({ type: "sawtooth", f: 160, f2: 640, dur: .55, vol: .05 }); hiss({ f: 400, f2: 3000, q: 3, dur: .55, vol: .08 }); },
     climb(i) { if (!ok("climb")) return; tone({ type: "triangle", f: 520 * Math.pow(1.26, i), dur: .25, vol: .14 }); hiss({ type: "highpass", f: 5000, dur: .2, vol: .05 }); },
@@ -1473,6 +1473,7 @@ function showGear() {
   G.gauntL.visible = has("Second gauntlet"); G.cape.visible = has("Purple cloak");
   G.goldSword.visible = !!(has("Gold sword") && room && room.kind === "ship"); G.goldSword.material.color.setHex(E9.swordLit ? HEX.gold : 0x3a3c40); if (E9.swordGlow) E9.swordGlow.visible = !!E9.swordLit; // (it went dark)
   const swordHand = S.armHurt ? player.userData.handL : player.userData.handR; if (G.goldSword.parent !== swordHand) swordHand.add(G.goldSword); // (a tooth through his sword arm: the left hand)
+  if (room && room.kind === "cell") [G.bootL, G.bootR, G.toeL, G.toeR, G.chest, G.greaveL, G.greaveR, G.helm, G.collar, G.gauntL, G.gauntR, G.cape, G.goldSword].forEach(m => { if (m) m.visible = false; }); // (no color: somebody took every piece)
 }
 const P = { pos: new V3(HOME_SPOT.x, 0, HOME_SPOT.z), vy: 0, yaw: 0, hp: 5, max: 5, ground: true, knives: [], cd: 0, spinCD: 0,
   cloak: 0, cloakCD: 0, hurtCD: 0, calm: 0, moving: false, roping: null, swing: 0, spinAnim: 0, safeT: 0 };
@@ -2015,7 +2016,8 @@ const QUESTS = [
   { title: "Ride out with Cleo", hint: () => shoreHint(), target: () => null },
   { title: "Follow Trinity", hint: () => oceanHint(), target: () => null },
   { title: "Tame it", hint: () => shipHint(), target: () => null },
-  { title: "Wait for it, or run?", hint: () => "To be continued.", target: () => null },
+  { title: "Wait for it", hint: () => tenHint(), target: () => null },
+  { title: "Put it on, or walk out?", hint: () => "To be continued.", target: () => null },
 ];
 function setQuest(i) { S.quest = i; save(); }
 
@@ -2491,6 +2493,7 @@ function roomSwing() {
   if (room.kind === "ocean") return ocean8Swing();
   if (room.kind === "ship") return shipSwing();
   if (room.kind === "pit") return pitSwing();
+  if (room.kind === "cell") return ep10Swing();
   if (room.kind === "visit" || room.kind === "house") return;
   P.cd = 0.5; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(true);
   ringFx(P.pos, 13, room.kind === "mother" ? HEX.blue : HEX.green);
@@ -2650,7 +2653,7 @@ function rollRank(sl) { const w = oddsFor(sl); let x = Math.random() * w.reduce(
 function openSummon() {
   if (busy() || P.roping || PRO.on) return;
   if (room && (room.kind === "visit" || room.kind === "pit")) return;
-  if (room && ((room.kind === "ship" && E9.stage !== "summon") || (room.kind === "ocean" && E8.stage !== "summon") || (room.kind === "shore" && E7.stage !== "sparks") || (room.kind === "sea" && E6.stage !== "under"))) return toast("Not now. Keep your sparks.");
+  if (room && ((room.kind === "ship" && E9.stage !== "summon") || (room.kind === "ocean" && E8.stage !== "summon") || (room.kind === "shore" && E7.stage !== "sparks") || (room.kind === "sea" && E6.stage !== "under") || room.kind === "cell")) return toast("Not now. Keep your sparks.");
   if (room && room.kind === "mother" && room.summoned) return toast("No time for another one.");
   if (total() < 3) return toast("Three sparks make one summon. Hunt for more sparks.");
   if (S.ep1 === "grad" || S.ep1 === "hunt") return toast("Mom said: when you get three, come home first. She wants to watch.");
@@ -2691,6 +2694,7 @@ $("menu").addEventListener("click", e => {
   else if (t.dataset.vote7) castVote7(t.dataset.vote7);
   else if (t.dataset.vote8) castVote8(t.dataset.vote8);
   else if (t.dataset.vote9) castVote9(t.dataset.vote9);
+  else if (t.dataset.vote10) castVote10(t.dataset.vote10);
   else if (t.dataset.vote4) castVote4(t.dataset.vote4);
   else if (t.dataset.vote2) castVote2(t.dataset.vote2);
   else if (t.dataset.vote3) castVote3(t.dataset.vote3);
@@ -2849,6 +2853,7 @@ addEventListener("keydown", e => {
     if (menuKind === "vote3") { if (k === "a" || k === "1" || k === "enter") castVote3("a"); else if (k === "b" || k === "2") castVote3("b"); return; }
     if (menuKind === "vote2") { if (k === "a" || k === "1") castVote2("a"); else if (k === "b" || k === "2" || k === "enter") castVote2("b"); return; }
     if (menuKind === "vote4") { if (k === "a" || k === "1" || k === "enter") castVote4("a"); else if (k === "b" || k === "2") castVote4("b"); return; }
+    if (menuKind === "vote10") { if (k === "a" || k === "1") castVote10("a"); else if (k === "b" || k === "2") castVote10("b"); return; }
     if (menuKind === "vote9") { if (k === "a" || k === "1") castVote9("a"); else if (k === "b" || k === "2") castVote9("b"); return; }
     if (menuKind === "vote8") { if (k === "a" || k === "1") castVote8("a"); else if (k === "b" || k === "2" || k === "enter") castVote8("b"); return; }
     if (menuKind === "vote7") { if (k === "a" || k === "1" || k === "enter") castVote7("a"); else if (k === "b" || k === "2") castVote7("b"); return; }
@@ -2990,6 +2995,7 @@ function updatePlayer(dt, t) {
       } else if (room.kind === "cage") { nx.x = clamp(nx.x, CAGE.x - CAGE.hw + 1.2, CAGE.x + CAGE.hw - 1.2); nx.z = clamp(nx.z, CAGE.z - CAGE.hd + 1.2, CAGE.z + CAGE.hd - 1.2);
       } else if (room.kind === "shore") { nx.x = clamp(nx.x, SHORE.x - 90, SHORE.x + 90); nx.z = clamp(nx.z, SHORE.z - 32, SHORE.z + 120); // (the yard behind the lighthouse, down to the water)
         if (Math.abs(nx.x - SHORE.x) < 7.4 && Math.abs(nx.z - SHORE.z) < 5.9) { if (Math.abs(P.pos.x - SHORE.x) >= 7.4) nx.x = P.pos.x; else nx.z = P.pos.z; } // (the shed)
+      } else if (room.kind === "cell") { nx.x = clamp(nx.x, JAIL.x - JAIL.hw + 1, JAIL.x + JAIL.hw - 1); nx.z = clamp(nx.z, JAIL.z - JAIL.hd + 1, JAIL.z + JAIL.hd - 1);
       } else {
         const c = room.kind === "pit" ? PIT : room.kind === "visit" ? VISIT : SINK;
         const dx = nx.x - c.x, dz = nx.z - c.z, d = Math.hypot(dx, dz); if (d > c.r) { nx.x = c.x + dx / d * c.r; nx.z = c.z + dz / d * c.r; }
@@ -3033,11 +3039,11 @@ function updatePlayer(dt, t) {
   heldKnife.material = knifeGuard.material = S.knife === "half" ? knifeHalf : wrapped ? knifeWrapped : knifeLit; heldKnife.scale.y = S.knife === "half" ? 0.55 : 1;
   const halves = !!S.halves && S.knife === "green"; if (halves) { heldKnife.material = knifeGuard.material = knifeHalf; heldKnife.scale.y = 0.55; } // the grey hilt half
   heldKnife.visible = !hidden && !P.knives.length && !PRO.on && S.knife !== "none" && !(room && room.kind === "pit" && WORM.noKnife); // the kid has no knife yet, nor does Geoffrey before his summon
-  heldKnife2.visible = heldKnife.visible && halves; heldKnife2.material = wrapped ? knifeWrapped : knifeLit;
+  heldKnife2.visible = heldKnife.visible && halves && !(room && room.kind === "cell"); // (in the cell, only the grey half) heldKnife2.material = wrapped ? knifeWrapped : knifeLit;
   if (G.goldSword.visible) heldKnife.visible = heldGlow.visible = false; // (the sword in his right hand)
-  heldGlow.visible = !wrapped && heldKnife.visible && S.knife !== "half";
+  heldGlow.visible = !wrapped && heldKnife.visible && S.knife !== "half" && !(room && room.kind === "cell");
   G.scarf.visible = has("Dad's scarf") && wrapped;
-  G.gauntR.visible = has("Blue gauntlet") && !G.scarf.visible; // (Mom wrapped it in Dad's scarf so it wouldn't glow)
+  G.gauntR.visible = has("Blue gauntlet") && !G.scarf.visible && !(room && room.kind === "cell"); // (Mom wrapped it in Dad's scarf so it wouldn't glow)
   world.ropeHang.visible = has("Green rope");
   const dark = room ? 1 : 1 - S.daylight;
   knifeLight.intensity = (heldGlow.visible || P.knives.length) ? (room ? 1.9 : 1.25) * dark : 0; // a green tint on the dark, not a floodlight
@@ -3304,7 +3310,7 @@ function tick(dt, t) {
   if (P.calm > 5 && P.hp < P.max) P.hp = Math.min(P.max, P.hp + dt * .25);
   if (S.quest === 0 && !PRO.on && !E2.on && (!S.ep1 || S.ep1 === "done")) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
   updateTimers(dt); updateKnives(dt); updateEnemies(dt, t); updateGuards(dt, t); updateWatchers(dt, t); updateMother(dt);
-  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateEp6(dt, t); updateEp7(dt, t); updateEp8(dt, t); updateEp9(dt, t); updateSleep(); triggers();
+  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateEp6(dt, t); updateEp7(dt, t); updateEp8(dt, t); updateEp9(dt, t); updateEp10(dt, t); updateSleep(); triggers();
   if (!room && S.daylight < .4 && !inTown(P.pos) && Math.random() < dt * 0.6) SFX.chirp(); // crickets at night
   if (room && room.kind !== "visit" && room.kind !== "house" && Math.random() < dt * 0.5) SFX.drip();
   if (!room && !P.roping && P.cloak <= 0 && P.safeT <= 0 && !scene2 && S.quest >= 3) for (const s of sinkholes) if (s.alive && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.3) { enterSink(s); break; }
@@ -3326,7 +3332,7 @@ function camBlock(target, want) {
 function updateCamera(dt) {
   const target = P.pos.clone(); target.y += 2.3 * player.scale.y; // (lower for the kid)
   if (E1.pin && E1.boss) target.lerp(new V3(E1.boss.pos.x, target.y + 1.6, E1.boss.pos.z), 0.4); // pinned: frame him and the jaws over him
-  const dist = room ? (room.kind === "cage" || room.kind === "sea" || room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" ? camDist + 5 : Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7)) : camDist;
+  const dist = room ? (room.kind === "cage" || room.kind === "sea" || room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" || room.kind === "cell" ? camDist + 5 : Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7)) : camDist;
   if (E5.hang) target.y -= 4.4;
   if (room && room.kind === "shore" && E7.mon && E7.mon.alive && E7.mon.rise > 0.2) target.lerp(E7.mon.head.position, 0.3);
   if (room && room.kind === "cage" && (E6.stage === "tame" || E6.stage === "lore") && DRAGON) target.lerp(new V3(DRAGON.pos.x, 13, DRAGON.pos.z), 0.3);
@@ -3348,7 +3354,7 @@ function applyLight() { applySceneLight(); RIM.color.copy(scene.fog.color).lerp(
 function applySceneLight() {
   if (room) {
     scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind === "sea" && room.under ? "under" : room.fog || room.kind]); scene.fog.near = room.fogNear || (room.kind === "sea" ? (room.under ? 2 : 30) : room.kind === "shore" ? 40 : room.kind === "ocean" || room.kind === "ship" ? 50 : room.kind === "cage" ? 30 : 4); scene.fog.far = room.fogFar || (room.kind === "visit" ? 26 : room.kind === "sea" ? (room.under ? 70 : 280) : room.kind === "shore" ? 420 : room.kind === "ocean" || room.kind === "ship" ? 560 : room.kind === "cage" ? 210 : 40);
-    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : room.kind === "cage" || room.kind === "sea" ? .62 : room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" ? .85 : .45; sun.intensity = room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" ? .3 : .08;
+    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : room.kind === "cage" || room.kind === "sea" ? .62 : room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" || room.kind === "cell" ? .85 : .45; sun.intensity = room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" || room.kind === "cell" ? .3 : .08;
   } else {
     const d = S.daylight;
     scene.fog.color.copy(FOG.night).lerp(FOG.day, d);
@@ -3405,7 +3411,7 @@ function hud(dt) {
     if (room && room.kind === "visit") { const left = room.visitEnd ? 0 : Math.max(0, 597 - room.t * 10.5); tn = `VISIT ENDS ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`;
       if (room.queueAt !== undefined) { const q = room.t - room.queueAt; tn = q < 1.6 ? tn : `AHEAD OF ME ${q < 3.6 ? 3 : q < 5 ? 2 : 1}`; } }
     if ($("topNote").textContent !== tn) $("topNote").textContent = tn; $("topNote").hidden = !tn; }
-  { const hv = !!(room && (room.kind === "cage" || room.kind === "sea" || room.kind === "shore" || room.kind === "ocean" || room.kind === "ship") && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
+  { const hv = !!(room && (room.kind === "cage" || room.kind === "sea" || room.kind === "shore" || room.kind === "ocean" || room.kind === "ship" || room.kind === "cell") && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
     $("heads").hidden = !hv;
     if (hv && key !== E5.hudKey) { E5.hudKey = key; $("headTop").hidden = !E5.hud;
       $("headDots").innerHTML = E5.hud ? DRAGON.heads.map(h => `<span style="color:${CSS[h.col]}">${h.alive && E5.lit.has(h.col) ? "\u25c6" : "\u25c7"}</span>`).join("") : "";
@@ -3461,7 +3467,8 @@ function startGame(saved, ep1) {
   if (saved && S.quest === 9) return startEp7();
   if (saved && S.quest === 10) return startEp8();
   if (saved && S.quest === 11) return startEp9();
-  if (saved && S.quest >= 12) return endCard();
+  if (saved && S.quest === 12) return startEp10();
+  if (saved && S.quest >= 13) return endCard();
   if (!saved && ep1) startEp1();
   else if (!saved) introEp2();
   else toast("Welcome back.", 2);
@@ -5144,6 +5151,7 @@ function ep9Gold() { // "Summon nineteen. The whole sky went gold."
   later(12.9, () => { playClip("ep9_22", "So I swung it, once."); E9.stage = "swing"; E5.notes = []; toast(`${PRESS} ${KEY.spin}: swing it once.`, 3); });
 }
 function shipSwing() {
+  if (E9.stage === "ep10") return ep10Swing();
   if (P.cd > 0) return; P.cd = 0.45; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(true);
   if (E9.stage === "swing") return goldSwing();
   if (S.armHurt) { caption("I COULDN'T LIFT *MY ARM*", "#ff6b6b", 1.6); return; }
@@ -5200,7 +5208,7 @@ function shipStep(dt) { // walking the deck (here the deck, not the sea, is the 
   for (const M of E9.masts) { if (M === E9.masts[0] && E9.mastDown) continue; const dx = P.pos.x - OCEAN.x, dz = P.pos.z - (OCEAN.z + M.z), d = Math.hypot(dx, dz); if (d < 1.1 && d > 1e-4) { P.pos.x = OCEAN.x + dx / d * 1.1; P.pos.z = OCEAN.z + M.z + dz / d * 1.1; } }
 }
 function updateEp9(dt, t) {
-  if (!room || room.kind !== "ship") return;
+  if (!room || room.kind !== "ship" || E9.stage === "ep10") return;
   E9.t += dt; const T = E9.t, cue = (k, at, fn) => { if (T >= at && !E9.fired.has(k)) { E9.fired.add(k); fn(); } };
   const b = E9.beast, D = DRAGON, c = E6.cleo, me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z);
   if (E9.stage === "open") {
@@ -5318,8 +5326,8 @@ function voteCard9() { // the show's vote
 }
 function castVote9(v) {
   if (menuKind === "vote9") closeMenu(); if (E9.stage === "done") return;
-  E9.stage = "done"; S.vote9 = v; toast(v === "a" ? "You said: wait for it." : "You said: run.", 4);
-  later(2.4, leaveShip);
+  E9.stage = "done"; S.vote9 = v; if (v === "b") toast("The comments said A: wait for it.", 3);
+  later(1.0, startEp10); // episode 10 picks up on the ship
 }
 function leaveShip() { // the end of the show, so far
   if (E6.cleo) E6.cleo.visible = false; if (DRAGON) showDragon(false); E5.notes = [];
@@ -5343,6 +5351,228 @@ function shipHint() {
   if (st === "fly") return "Same sky as before. This time, I wasn't hanging under it.";
   return "It's awake.";
 }
+// ---------------- episode 10 (the show's "GREY", you voted A: wait for it) ----------------
+// The gold light is a man, walking on the sea: six golds, everything but a sword. He steps onto our ship, both dragons back
+// away, he stops ten feet from me and takes his helmet off: the old man, my teacher. Nineteen summons and you pulled a gold; it
+// took me four thousand. Lesson two: nobody leaves the lighthouse. His left hand lights up gold: Trinity, the black dragon,
+// Cleo, then me. I wake in a cell big enough for two dragons with no color; he left me the grey half of my knife. The cell turns
+// gold: him, carrying my sword (gold again in his hand: not worthy yet). The story they tell about him; the governor wears his
+// collar; his lighthouse takes the ones the governor misses. Then he slides a gold collar under the bars. The vote.
+const JAIL = { x: 10000, z: 10000, hw: 42, hd: 20 };
+const E10 = { t: 0, fired: new Set(), stage: "" };
+function makeGoldMan() { // the old man in six golds: boots, armor, gloves, helmet, cape, shield (everything but a sword)
+  const f = figure({ color: 0x26282c }), u = f.userData, G0 = basic(HEX.gold), wm = lam(0xf1f2f3), gold = {};
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.95, 9), wm); beard.rotation.x = Math.PI; beard.position.set(0, 1.93, 0.3); u.headInner.add(beard); rim(beard, 1.08);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.06), wm); brow.position.set(0, 2.53, 0.46); u.headInner.add(brow);
+  gold.boots = []; for (const [shin, foot] of [[u.shinL, u.footL], [u.shinR, u.footR]]) { const b = new THREE.Mesh(cap(0.1, 0.4, 0.09), G0); b.position.set(0, -0.55, 0.01); shin.add(b); const t = new THREE.Mesh(cap(0.085, 0.33, 0.075), G0); t.rotation.x = Math.PI / 2; t.position.set(0, -0.012, 0.085); foot.add(t); gold.boots.push(b, t); }
+  gold.armor = [new THREE.Mesh(cap(0.16, 0.7), G0)]; gold.armor[0].position.set(0, 1.95, 0.01); gold.armor[0].scale.z = 0.85; u.body.add(gold.armor[0]);
+  gold.gloves = []; for (const [fore, hand] of [[u.foreL, u.handL], [u.foreR, u.handR]]) { const g = new THREE.Mesh(cap(0.105, 0.44, 0.09), G0); g.position.y = -0.22; fore.add(g); const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), G0); hand.add(h); gold.gloves.push(g, h); }
+  const helmet = new THREE.Group(); helmet.position.y = 2.3; u.headInner.add(helmet); // a bell with a spike and a T-shaped slit
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.55), G0); bell.position.y = 0.02; bell.scale.y = 1.15; helmet.add(bell); rim(bell, 1.05);
+  const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 6), G0); spike.position.y = 0.86; helmet.add(spike);
+  const slitM = basic(0x2a2208), slitH = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.06), slitM), slitV = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.06), slitM);
+  slitH.position.set(0, 0.1, 0.55); slitV.position.set(0, -0.1, 0.57); helmet.add(slitH, slitV); gold.helmet = [helmet];
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.75), new THREE.MeshBasicMaterial({ color: 0xd99a22, side: THREE.DoubleSide })); cape.position.set(0, 1.5, -0.22); cape.rotation.x = 0.12; u.body.add(cape); gold.cape = [cape];
+  const sx = u.armL.position.x >= 0 ? 1 : -1, shield = new THREE.Group(); shield.position.set(sx * 0.14, -0.28, 0.04); shield.rotation.z = sx * Math.PI / 2; u.foreL.add(shield);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.07, 24), G0), ring = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.05, 6, 24), basic(0xb88a12)), boss = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), basic(0xfff0b0));
+  ring.rotation.x = Math.PI / 2; boss.position.y = 0.05; shield.add(disc, ring, boss); gold.shield = [shield];
+  const sword = new THREE.Mesh(new THREE.BoxGeometry(0.13, 2.5, 0.05), G0); sword.position.set(0, -1.3, 0.04); { const sg = glow(HEX.gold, 3.4); sg.position.y = -0.3; sword.add(sg); } sword.visible = false; u.handR.add(sword);
+  const lit = glow(HEX.gold, 4); lit.position.set(0, -0.1, 0.1); lit.visible = false; u.handL.add(lit); // (his left hand, when it lights up)
+  const aura = glow(HEX.gold, 6.5); aura.position.y = 1.7; f.add(aura);
+  Object.assign(u, { gold, helmet, sword, lit, aura }); f.visible = false; scene.add(f); return f;
+}
+function makeGoldCollar() { // a gold collar, open: a ring with a white ball at each end
+  const g = new THREE.Group(), arc = Math.PI * 2 - 0.7, m = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 8, 28, arc), basic(HEX.gold)); m.rotation.z = 0.35 + Math.PI / 2; g.add(m);
+  for (const a of [0.35 + Math.PI / 2, 0.35 + Math.PI / 2 + arc]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), basic(0xf2f3f4)); b.position.set(Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0); g.add(b); }
+  g.add(glow(HEX.gold, 1.6)); g.visible = false; scene.add(g); return g;
+}
+function buildCell() { // a cell big enough for two dragons: a grey grid floor, bars all round, a door in the front
+  const g = new THREE.Group(); g.position.set(JAIL.x, 0, JAIL.z); scene.add(g); world.cell = g;
+  const W = JAIL.hw * 2 + 40, H = JAIL.hd * 2 + 40;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshLambertMaterial({ map: canvasTex(64, 64, (x, w) => { x.fillStyle = "#a6aab1"; x.fillRect(0, 0, w, w); x.strokeStyle = "#80848b"; x.lineWidth = 3; x.strokeRect(0, 0, w, w); }, W / 4, H / 4) }));
+  floor.rotation.x = -Math.PI / 2; g.add(floor);
+  const barM = lam(0x2c2e33), barG = new THREE.CylinderGeometry(0.16, 0.16, 15, 6), add = (x, z, parent) => { const b = new THREE.Mesh(barG, barM); b.position.set(x, 7.5, z); parent.add(b); const o = new THREE.Mesh(barG, RIM); o.scale.set(1.5, 1, 1.5); b.add(o); };
+  for (let x = -JAIL.hw; x <= JAIL.hw + 0.01; x += 1.8) { add(x, -JAIL.hd, g); if (Math.abs(x) > 2.4) add(x, JAIL.hd, g); }
+  for (let z = -JAIL.hd + 1.8; z < JAIL.hd - 0.01; z += 1.8) { add(-JAIL.hw, z, g); add(JAIL.hw, z, g); }
+  for (const [x, z, w, d] of [[0, -JAIL.hd, JAIL.hw * 2, 0.3], [0, JAIL.hd, JAIL.hw * 2, 0.3], [-JAIL.hw, 0, 0.3, JAIL.hd * 2], [JAIL.hw, 0, 0.3, JAIL.hd * 2]]) for (const y of [0.15, 15]) { const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), barM); r.position.set(x, y, z); g.add(r); }
+  const door = new THREE.Group(); door.position.set(-2.4, 0, JAIL.hd); g.add(door); for (const x of [0.6, 1.8, 3.0, 4.2]) add(x, 0, door); E10.door = door; // (it swings out)
+  E10.light = glow(HEX.gold, 46); E10.light.position.set(0, 7, JAIL.hd + 9); E10.light.visible = false; g.add(E10.light);
+}
+function clearEp9Fx() { // (what's left of episode 9 goes)
+  const b = E9.beast; if (b) { b.flare.visible = b.headGlow.visible = b.chest.visible = false; }
+  [E9.ropeMesh, E9.pillar, E9.tooth, E9.leash].forEach(m => { if (m) m.visible = false; }); (E9.sparkFx || []).forEach(s => { s.visible = false; }); (E9.crows || []).forEach(c => { c.g.visible = false; });
+  if (world.slash) world.slash.visible = false; if (world.seaCut) world.seaCut.visible = false; if (world.cloudHalves) world.cloudHalves.forEach(h => { h.visible = false; }); if (world.cloud) world.cloud.visible = true;
+  Object.assign(E9, { rope: false, fly: false, onBack: false, carry: false, held: false, drop: null, come: false, chin: false, blueLure: false, greyBeam: false, awake: true, turned: false, goldMove: false });
+}
+function startEp10() { // (straight on from episode 9's vote: they waited for it, back on the ship)
+  if (!E8.built) { buildOcean(); E8.built = true; }
+  if (!E5.built) { buildCage(); DRAGON = makeDragon(); E5.built = true; }
+  if (!E10.built) { buildCell(); E10.gm = makeGoldMan(); E10.collar = makeGoldCollar(); E10.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1, 8), new THREE.MeshBasicMaterial({ color: HEX.gold, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })); E10.beam.visible = false; scene.add(E10.beam); E10.built = true; }
+  E6.cleo = E6.cleo || makeCleo(); if (!E7.plate) { E7.plate = new THREE.Mesh(cap(0.15, 0.66), basic(HEX.purple)); E7.plate.position.set(0, 1.97, 0.01); E7.plate.scale.z = 0.85; E6.cleo.userData.body.add(E7.plate); } E7.plate.visible = true;
+  if (!E9.beast) E9.beast = makeBeast();
+  const ship = world.ship; if (!E9.masts) E9.masts = ship.children.filter(o => o.geometry && o.geometry.type === "CylinderGeometry").map(m => ({ m, sail: ship.children[ship.children.indexOf(m) + 1], z: m.position.z }));
+  clearEp9Fx(); E9.stage = "ep10"; room = { kind: "ship", from: holeSpot.pos.clone(), t: 0 }; setQuest(12);
+  ["Purple cloak", "Blue helm", "Gold sword"].forEach(n => { if (!S.items.includes(n)) S.items.push(n); }); S.halves = true; S.armHurt = false; E9.swordLit = false; showGear();
+  Object.assign(E10, { t: 0, t2: 0, fired: new Set(), stage: "deck", walk: false, aboard: false, helmetOn: true, backed: false, raise: false, sleepTrin: false, sleepBeast: false, sleepCleo: false, collarIn: false, collarHeld: false, slide: -1, beamT: 0, ringT: 0, voted: false, hinted: false });
+  ship.visible = true; ship.position.set(OCEAN.x, -0.5, OCEAN.z); ship.children.slice(-3).forEach(o => { o.visible = false; });
+  world.cloud.material.opacity = 0.88; world.goldBeam.visible = true; world.goldBeam.material.opacity = 0.85; world.goldBeam.position.set(OCEAN.x - 150, 130, OCEAN.z - 60); if (E9.goldStar) E9.goldStar.visible = true;
+  const b = E9.beast; b.g.visible = b.head.visible = true; b.segs.forEach(([s, r]) => { s.visible = r.visible = true; }); b.horn[0].visible = false; b.horn[1].visible = true; b.eyes[0].visible = false; b.eyes[1].visible = true; // (one horn and one eye: the gold sword took them)
+  b.yaw = 0; b.fold = 1; b.pos.set(OCEAN.x - 1, DECK, OCEAN.z - 2); b.headPos.set(OCEAN.x - 1, DECK + 13, OCEAN.z + 7); b.tail.rotation.set(0, 0, 0); E9.light = E9.lightGoal = 1; E9.awake = true;
+  const D = DRAGON; showDragon(true); addDragonHead("grey"); D.heads.forEach(h => { h.alive = h.col !== "blue"; h.grow = 1; }); D.pos.set(OCEAN.x + 30, -5.5, OCEAN.z + 6); D.yaw = -Math.PI / 2; D.heads.forEach(h => h.pos.copy(dragonWorld(h.rest))); // (three heads: the blue one is gone)
+  E5.stage = "ep6"; E6.stage = "done"; E7.stage = "done"; E8.stage = "done"; E5.notes = []; E5.hud = false;
+  [...E8.birds, E8.big].forEach(x => { if (x) x.g.visible = false; }); if (E7.boat) E7.boat.visible = false; if (E8.halves) E8.halves.forEach(h => { h.visible = false; });
+  const gm = E10.gm, u = gm.userData; gm.visible = true; gm.position.set(OCEAN.x - 150, -0.4, OCEAN.z - 60); gm.rotation.set(0, 0, 0); u.sword.visible = false; u.lit.visible = false; u.helmet.visible = true; u.headInner.add(u.helmet); u.helmet.position.set(0, 2.3, 0); u.helmet.scale.setScalar(1);
+  E10.collar.visible = false; if (world.cell) world.cell.visible = true; E10.door.rotation.y = 0; E10.light.visible = false;
+  P.pos.set(OCEAN.x + 5.5, DECK, OCEAN.z + 17); P.vy = 0; P.yaw = Math.PI; P.hp = P.max; camYaw = Math.atan2(gm.position.x - P.pos.x, gm.position.z - P.pos.z); camPitch = 0.22; snapCamera(); SFX.mood("room");
+  const c = E6.cleo; c.visible = true; c.rotation.set(0, Math.PI, 0); c.position.set(OCEAN.x + 6, DECK, OCEAN.z + 15);
+  episode(10, "You voted A: wait for it", CSS.gold, CSS.gold);
+}
+function beamAt(to) { const from = new V3(); E10.gm.userData.handL.getWorldPosition(from); stretch(E10.beam, from, to); E10.beam.visible = true; E10.beamT = 0.9; E10.beamTo = to.clone(); flash("rgba(255, 214, 96, .45)", .45); SFX.reveal("gold"); }
+function blackOut(on, secs = 1.6) { const f = $("flash"); f.style.transition = on ? "none" : `opacity ${secs}s`; f.style.background = "#000"; f.style.opacity = on ? 1 : 0; }
+const tenSpots = () => ({ bar: new V3(OCEAN.x - 10.6, -0.4, OCEAN.z + 10), deck: new V3(OCEAN.x - 7.6, DECK, OCEAN.z + 10.6), stop: new V3(OCEAN.x + 2.6, DECK, OCEAN.z + 11.6) });
+function toCell10() { // "When I opened my eyes, there were bars."
+  blackOut(true); E10.stage = "cell"; E10.t2 = 0; E10.raise = false; E10.beam.visible = false; E10.gm.userData.lit.visible = false;
+  world.ship.visible = false; world.goldBeam.visible = false; room = { kind: "cell", from: holeSpot.pos.clone(), t: 0, fogNear: 30, fogFar: 170 }; showGear(); // (no color: every piece of gear, gone)
+  const b = E9.beast; b.yaw = Math.PI / 2; b.fold = 1; b.pos.set(JAIL.x - 6, -4.4, JAIL.z - 12); b.headPos.copy(beastAt(b, new V3(2, 5.7, 12)));
+  const D = DRAGON; D.pos.set(JAIL.x + 26, -3.4, JAIL.z - 8); D.yaw = -Math.PI / 2 - 0.3; D.heads.forEach(h => { if (h.alive) h.pos.copy(dragonWorld(h.rest)); });
+  const c = E6.cleo; c.visible = true; c.rotation.set(0, 0, 0); c.position.set(JAIL.x + 7.5, 0, JAIL.z + 5.5);
+  const gm = E10.gm, u = gm.userData; gm.visible = false; u.helmet.visible = false; gm.position.set(JAIL.x + 4, 0, JAIL.z + JAIL.hd + 2.5); gm.rotation.set(0, Math.PI, 0);
+  P.pos.set(JAIL.x + 4, 0, JAIL.z + 5); P.vy = 0; P.yaw = Math.PI; camYaw = Math.PI; camPitch = 0.3; snapCamera(); E5.notes = [];
+}
+const collarPlace = place("The gold collar", 0, 0, () => takeCollar(), "Pick it up", 3.2); collarPlace.inRoom = true; collarPlace.shown = () => room && room.kind === "cell" && E10.collarIn && !E10.collarHeld;
+function takeCollar() { if (E10.collarHeld) return; E10.collarHeld = true; SFX.spark("gold"); picked("A GOLD COLLAR. OPEN", CSS.gold); player.userData.handL.add(E10.collar); E10.collar.position.set(0, -0.5, 0.15); E10.collar.rotation.set(0, 0, 0); E10.collar.scale.setScalar(0.8); }
+function ep10Swing() { if (P.cd > 0) return; P.cd = 0.45; P.swing = 0.25; SFX.swing(); ringFx(P.pos, 2.5, room.kind === "cell" ? HEX.grey : HEX.green, 1.2, P.yaw); }
+function updateEp10(dt, t) {
+  if (!room || E10.stage === "" || E10.stage === "done") return;
+  if (room.kind === "ship" && E9.stage === "ep10") updateDeck10(dt, t);
+  else if (room.kind === "cell") updateCell10(dt, t);
+}
+function updateDeck10(dt, t) {
+  E10.t += dt; const T = E10.t, cue = (k, at, fn) => { if (T >= at && !E10.fired.has(k)) { E10.fired.add(k); fn(); } }, gm = E10.gm, u = gm.userData, b = E9.beast, c = E6.cleo, sp = tenSpots();
+  cue("d1", 0.4, () => playClip("ep10_01", "You told me to wait for the gold light."));
+  cue("d2", 2.6, () => { playClip("ep10_02", "It's a man, and he's walking on the sea."); E10.walk = true; });
+  cue("d3", 5.6, () => { playClip("ep10_03", "In my world, everything you own has a color. Gold is the best there is, and nobody alive has ever seen one."); later(2.5, () => notes9(["GOLD", CSS.gold])); later(4.6, () => notes9(["NOBODY ALIVE HAS SEEN ONE", "#e9ebee"])); });
+  cue("d4", 12.8, () => { playClip("ep10_04", "Last night, I summoned one. A sword. It worked once."); notes9(["SUMMON 19: A GOLD SWORD", CSS.gold]); });
+  cue("d5", 16.6, () => { playClip("ep10_05", "The old man who trains me said nobody goes out here."); notes9(["NOBODY GOES OUT THERE", "#e9ebee"], ["THE OLD MAN: MY TEACHER", "#e9ebee"]); });
+  cue("d6", 19.8, () => { playClip("ep10_06", "Then I counted. Boots. Armor. Gloves. Helmet. Cape. Shield."); E5.notes = [];
+    [["1. BOOTS", "boots"], ["2. ARMOR", "armor"], ["3. GLOVES", "gloves"], ["4. HELMET", "helmet"], ["5. CAPE", "cape"], ["6. SHIELD", "shield"]].forEach(([n, k], i) => later(1.3 + i * 0.66, () => { notes9([n, CSS.gold]); E10.pulse = { k, t: 0.5 }; SFX.spark("gold"); })); });
+  cue("d7", 25.2, () => { playClip("ep10_07", "Six golds. Everything but a sword."); notes9(["SIX GOLDS", CSS.gold]); later(1.2, () => notes9(["SIX GOLDS", CSS.gold], ["NO SWORD", "#e9ebee"])); });
+  cue("d8", 27.8, () => { playClip("ep10_08", "He stepped onto our ship. Both of my dragons backed away. He stopped ten feet from me."); E5.notes = []; later(1.5, () => { E10.backed = true; SFX.growl(b.headPos); }); later(3.2, () => notes9(["TEN FEET FROM ME", "#e9ebee"])); });
+  cue("d9", 33.6, () => { playClip("ep10_09", "Then he took his helmet off. It was the old man, my teacher."); E5.notes = []; later(1.2, () => { E10.helmetOn = false; u.handR.add(u.helmet); u.helmet.position.set(0, -0.55, 0.1); u.helmet.scale.setScalar(0.6); }); later(2.4, () => notes9(["THE OLD MAN: MY TEACHER", "#e9ebee"])); });
+  cue("d10", 39, () => { playClip("ep10_10", "You came for us.", "Geoffrey"); E5.notes = []; });
+  cue("d11", 40.7, () => { playClip("ep10_11", "I have never been so happy to see anybody."); notes9(["I LOWERED MY KNIFE", "#e9ebee"]); });
+  cue("d12", 44, () => { playClip("ep10_12", "He didn't look at us. He looked at my sword."); notes9(["MY SWORD: DARK", "#e9ebee"]); });
+  cue("d13", 47, () => { playClip("ep10_13", "Nineteen summons, and you pulled a gold. It took me four thousand.", "The old man"); notes9(["SUMMON 19: MY GOLD", CSS.gold]); later(2.8, () => notes9(["HIS GOLD: 4,000 SUMMONS", CSS.gold])); });
+  cue("d14", 52.4, () => { playClip("ep10_14", "Lesson two. Nobody leaves the lighthouse.", "The old man"); notes9(["NOBODY LEAVES", CSS.gold]); });
+  cue("d15", 56.2, () => { playClip("ep10_15", "He raised his left hand. It lit up gold."); E10.raise = true; E5.notes = []; later(1.6, () => { u.lit.visible = true; notes9(["A GOLD", CSS.gold]); SFX.reveal("gold"); }); });
+  cue("d16", 59.6, () => { playClip("ep10_16", "He pointed it at Trinity, my dragon. All three of her heads went down. Not dead, asleep."); notes9(["TRINITY: MY DRAGON", "#e9ebee"]); later(0.4, () => beamAt(DRAGON.heads.find(h => h.alive).pos)); later(2.6, () => { E10.sleepTrin = true; }); later(4.6, () => notes9(["ASLEEP", CSS.gold])); });
+  cue("d17", 65.4, () => { playClip("ep10_17", "Then the black dragon. Then Cleo."); notes9(["ONE THING AT A TIME", CSS.gold]); later(0.2, () => beamAt(b.headPos)); later(0.7, () => { E10.sleepBeast = true; }); later(1.3, () => beamAt(c.position.clone().add(new V3(0, 1.6, 0)))); later(1.7, () => { E10.sleepCleo = true; }); });
+  cue("d18", 68.2, () => { playClip("ep10_18", "Then he pointed it at me."); E5.notes = []; later(0.8, () => { beamAt(P.pos.clone().add(new V3(0, 1.6, 0))); flash("rgba(255, 224, 120, .95)", .95); }); later(1.7, () => blackOut(true)); later(2.6, toCell10); });
+  // the gold man: out of the gold light, walking on the sea, up onto our deck, ten feet from me
+  if (E10.walk && !E10.aboard) {
+    const to = sp.bar, d = to.clone().sub(gm.position); d.y = 0; const len = d.length(), step = 6.1 * dt;
+    if (len > step) { gm.position.addScaledVector(d.normalize(), step); gm.rotation.y = Math.atan2(d.x, d.z); walkAnim(gm, t, true, false, dt); E10.ringT -= dt; if (E10.ringT <= 0) { E10.ringT = 0.45; ringFx(new V3(gm.position.x, -1.6, gm.position.z), 2.2, HEX.gold); } }
+    else if (T >= 28.1) { E10.aboard = true; E10.hop = 0; }
+    else walkAnim(gm, t, false, false, dt);
+  } else if (E10.aboard) {
+    E10.hop += dt; const h = E10.hop;
+    if (h < 1) { gm.position.lerpVectors(sp.bar, sp.deck, h); gm.position.y = -0.4 + (DECK + 0.4) * h + Math.sin(Math.PI * h) * 2.2; walkAnim(gm, t, false, false, dt); }
+    else { const d = sp.stop.clone().sub(gm.position); d.y = 0; const len = d.length(), step = 4 * dt; gm.position.y = DECK;
+      if (len > step && h < 5) { gm.position.addScaledVector(d.normalize(), step); gm.rotation.y = Math.atan2(d.x, d.z); walkAnim(gm, t, true, false, dt); }
+      else { gm.rotation.y = angleLerp(gm.rotation.y, Math.atan2(P.pos.x - gm.position.x, P.pos.z - gm.position.z), dt * 4); walkAnim(gm, t, false, false, dt); } }
+  } else walkAnim(gm, t, false, false, dt);
+  if (E10.raise) { u.armL.rotation.x = -2.5; u.foreL.rotation.x = -0.2; } // (his left hand, raised)
+  if (E10.pulse && E10.pulse.t > 0) { E10.pulse.t -= dt; const k = 1 + 0.6 * Math.sin(Math.PI * (1 - E10.pulse.t / 0.5)); (u.gold[E10.pulse.k] || []).forEach(m => { m.scale.setScalar(E10.pulse.k === "helmet" ? k : k); }); if (E10.pulse.t <= 0) { (u.gold[E10.pulse.k] || []).forEach(m => m.scale.setScalar(1)); if (E10.pulse.k === "armor") u.gold.armor[0].scale.set(1, 1, 0.85); } }
+  if (T > 3 && world.goldBeam.visible) { world.goldBeam.material.opacity = Math.max(0, 0.85 - (T - 3) * 0.3); if (E9.goldStar) E9.goldStar.visible = false; if (world.goldBeam.material.opacity <= 0) world.goldBeam.visible = false; } // (his light goes out as he walks)
+  if (E10.beamT > 0) { E10.beamT -= dt; const from = new V3(); u.handL.getWorldPosition(from); stretch(E10.beam, from, E10.beamTo); E10.beam.material.opacity = 0.9 * Math.min(1, E10.beamT / 0.4); if (E10.beamT <= 0) E10.beam.visible = false; }
+  // us: Geoffrey walks the deck; the camera keeps him and the gold man in view
+  if (!busy()) shipStep(dt); else { P.moving = P.running = false; }
+  if (T < 33) camYaw = angleLerp(camYaw, Math.atan2(gm.position.x - P.pos.x, gm.position.z - P.pos.z), dt * 0.8);
+  // the black dragon: backs away, then asleep, its head on the deck
+  let head = new V3(OCEAN.x - 1 + Math.sin(t * 0.7) * 1.2, DECK + 13 + Math.sin(t * 1.1) * 0.8, OCEAN.z + 7), look = gm.position.clone().add(new V3(0, 2, 0));
+  if (E10.backed) { head = new V3(OCEAN.x - 3, DECK + 15.5, OCEAN.z - 1); b.pos.z += ((OCEAN.z - 4.5) - b.pos.z) * Math.min(1, dt * 1.5); }
+  if (E10.sleepBeast) { head = new V3(OCEAN.x + 4, DECK + 1.3, OCEAN.z + 9); look = head.clone().add(new V3(0.6, -0.4, 1)); b.pos.y += (LIE_Y - b.pos.y) * Math.min(1, dt * 2); }
+  b.fold += ((E10.sleepBeast ? 1 : 0) - b.fold) * Math.min(1, dt * 2); b.wings.forEach(w => { const sx = w.userData.sx; w.scale.set(0.42 + 0.58 * (1 - b.fold), 1, 0.7 + 0.3 * (1 - b.fold)); w.rotation.z = sx * (0.6 * (1 - b.fold) - 0.9 * b.fold); });
+  b.jaw.rotation.x += ((E10.sleepBeast ? 0.02 : 0.2) - b.jaw.rotation.x) * Math.min(1, dt * 6); b.headPos.lerp(head, 1 - Math.exp(-dt * 2.5)); placeBeast(b, look);
+  // Cleo: beside me, then asleep on the deck
+  if (E10.sleepCleo) { c.rotation.x += (-1.45 - c.rotation.x) * Math.min(1, dt * 5); c.position.y = DECK + 0.25; } else { c.position.y = DECK; c.rotation.y = angleLerp(c.rotation.y, Math.atan2(gm.position.x - c.position.x, gm.position.z - c.position.z), dt * 3); }
+  updateTrinity10(dt, t, look);
+}
+function updateTrinity10(dt, t, look) { // her three heads: watching, backing away, then down (not dead: asleep)
+  const D = DRAGON; D.g.position.copy(D.pos); D.g.rotation.y = D.yaw; D.shadow.visible = false;
+  for (const h of D.heads) {
+    const B = dragonWorld(h.base);
+    if (!h.alive) { const end = B.clone().add(new V3(0, -2, 3)); drawNeck(h, B, end, 2); h.head.visible = false; h.stump.visible = true; h.stump.position.copy(end); h.beam.visible = false; continue; }
+    h.head.visible = true; h.stump.visible = false; h.beam.visible = false;
+    const r = dragonWorld(h.rest); let want = r.clone().add(new V3(Math.sin(t * 0.9 + h.side * 2) * 1.0, Math.sin(t * 1.3 + h.side) * 0.8, 0)), lk = look, jaw = 0.12;
+    if (E10.backed && !E10.sleepTrin) want.add(new V3(D.pos.x > OCEAN.x ? 5 : 0, 1.5, 0));
+    if (E10.sleepTrin || E10.stage === "cell") { want = new V3(r.x + (r.x - D.pos.x) * 0.35, (E10.stage === "cell" ? 0.9 : -0.2), r.z + (r.z - D.pos.z) * 0.35); lk = want.clone().add(new V3(r.x - D.pos.x, -2, r.z - D.pos.z)); jaw = 0; }
+    h.pos.lerp(want, 1 - Math.exp(-dt * 2.2)); drawNeck(h, B, h.pos, 7); h.head.position.copy(h.pos); h.head.lookAt(lk); h.head.scale.setScalar(1.15); h.jaw.rotation.x += (jaw - h.jaw.rotation.x) * Math.min(1, dt * 8);
+  }
+}
+function updateCell10(dt, t) {
+  E10.t2 += dt; const T = E10.t2, cue = (k, at, fn) => { if (T >= at && !E10.fired.has(k)) { E10.fired.add(k); fn(); } }, gm = E10.gm, u = gm.userData, b = E9.beast, c = E6.cleo;
+  cue("c1", 0.6, () => { playClip("ep10_19", "When I opened my eyes, there were bars."); blackOut(false, 1.8); });
+  cue("c2", 3.7, () => { playClip("ep10_20", "A cell, big enough for two dragons. Both were in it. Still asleep."); notes9(["STILL ASLEEP", "#e9ebee"]); });
+  cue("c3", 8.4, () => { playClip("ep10_21", "No sword. No helmet. No cloak. No rope. No boots."); ["NO SWORD", "NO HELMET", "NO CLOAK", "NO ROPE", "NO BOOTS"].forEach((n, i) => later(0.1 + i * 0.82, () => notes9([n, "#e9ebee"]))); });
+  cue("c4", 12.9, () => { playClip("ep10_22", "Somebody took every color we own."); notes9(["NO COLOR", "#e9ebee"]); });
+  cue("c5", 15.3, () => { playClip("ep10_23", "He left me one thing. Half a knife. The grey half. Nobody ever takes the grey."); later(3.3, () => notes9(["THE GREY HALF", CSS.grey])); later(4.7, () => notes9(["NOBODY TAKES A GREY", "#e9ebee"])); });
+  cue("c6", 21.6, () => { playClip("ep10_24", "Then a door opened, and the whole cell turned gold."); E5.notes = []; E10.opening = true; later(1.6, () => { room.fog = "goldcell"; E10.light.visible = true; gm.visible = true; u.sword.visible = true; flash("rgba(255, 214, 96, .6)", .6); SFX.reveal("gold"); }); });
+  cue("c7", 25.3, () => { playClip("ep10_25", "It was him. No helmet now. And he was carrying my sword."); notes9(["HE HAS MY SWORD", "#e9ebee"]); });
+  cue("c8", 29.3, () => { playClip("ep10_26", "In his hand, it was gold again."); notes9(["IN HIS HAND: GOLD", CSS.gold]); });
+  cue("c9", 31.8, () => { playClip("ep10_27", "I knew it would go dark in your hand, because you are not worthy of wielding it yet.", "The old man"); notes9(["IN MY HAND: DARK", "#e9ebee"]); later(2.2, () => notes9(["NOT WORTHY. NOT YET", "#e9ebee"])); });
+  cue("c10", 36.3, () => { playClip("ep10_28", "Do you know the story they tell about me?", "The old man"); notes9(["THE STORY EVERY KID KNOWS", "#e9ebee"]); });
+  cue("c11", 38.8, () => { playClip("ep10_29", "The only gold. The good guy who wanted everything. My town turned its back on him, and he sailed away.", "The old man"); notes9(["THE ONLY GOLD", CSS.gold]); later(4.4, () => notes9(["MY TOWN TURNED ITS BACK", "#e9ebee"])); later(5.8, () => notes9(["HE SAILED AWAY", "#e9ebee"])); });
+  cue("c12", 45.1, () => { playClip("ep10_30", "I never sailed away. The governor wears my collar.", "The old man"); notes9(["HE NEVER LEFT", CSS.gold]); later(2.1, () => notes9(["THE GOVERNOR WEARS HIS COLLAR", CSS.gold])); });
+  cue("c13", 49.8, () => { playClip("ep10_31", "His test finds the strong ones. My lighthouse takes the ones he misses.", "The old man"); notes9(["THE GOVERNOR'S TEST", "#e9ebee"]); later(2.7, () => notes9(["THE LIGHTHOUSE TAKES THE REST", CSS.gold])); });
+  cue("c14", 55, () => { playClip("ep10_32", "That's why nobody comes back from out here.", "The old man"); notes9(["NOBODY COMES BACK", "#e9ebee"]); });
+  cue("c15", 57.7, () => { playClip("ep10_33", "Back home, the governor still thinks you are dead, because I never told him you were alive.", "The old man"); notes9(["MY TOWN THINKS I AM DEAD", "#e9ebee"]); later(2.7, () => notes9(["HE NEVER TOLD THE GOVERNOR", CSS.gold])); });
+  cue("c16", 62.8, () => { playClip("ep10_34", "Then he slid a gold collar under the bars."); notes9(["A GOLD COLLAR. OPEN", CSS.gold]); later(0.4, () => { E10.slide = 0; E10.collar.visible = true; scene.add(E10.collar); E10.collar.scale.setScalar(1); }); });
+  cue("c17", 65.6, () => { playClip("ep10_35", "Put my collar on, and I will teach you to be like me.", "The old man"); notes9(["HE TEACHES ME TO BE LIKE HIM", CSS.gold]); if (!E10.collarHeld) toast(`${PRESS} ${KEY.talk}: pick up the gold collar.`, 3); });
+  cue("c18", 69.3, () => { playClip("ep10_36", "I will let Cleo and your dragons go free, with no memory of who you are.", "The old man"); notes9(["CLEO AND MY DRAGONS GO FREE", "#e9ebee"]); later(3, () => notes9(["THEY FORGET ME", CSS.gold])); });
+  cue("c19", 74, () => { playClip("ep10_37", "Or leave it on the floor, and you and Cleo walk out alive, remembering everything.", "The old man"); notes9(["OR I LEAVE IT ON THE FLOOR", "#e9ebee"]); later(2.2, () => notes9(["CLEO AND I WALK OUT ALIVE", "#e9ebee"], ["WE REMEMBER EVERYTHING", "#e9ebee"])); });
+  cue("c20", 79, () => { playClip("ep10_38", "You go back with nothing but your broken knife, and the clothes on your backs.", "The old man"); notes9(["NOTHING BUT MY BROKEN KNIFE", "#e9ebee"]); later(2.8, () => notes9(["AND THE CLOTHES ON OUR BACKS", "#e9ebee"])); });
+  cue("c21", 83.3, () => { playClip("ep10_39", "Your dragons stay asleep in this cell for good.", "The old man"); notes9(["MY DRAGONS STAY ASLEEP HERE", "#e9ebee"]); });
+  if (T >= 86.6 && !E10.voted) {
+    if (E10.collarHeld) { E10.voted = true; E5.notes = []; playClip("ep10_40", "Do I put it on, or do I walk out? Comment A or B."); voteCard10(); }
+    else if (!E10.hinted) { E10.hinted = true; toast(`${PRESS} ${KEY.talk}: pick up the gold collar.`, 4); }
+  }
+  // the door swings out; the collar slides across the floor to my feet
+  if (E10.opening && E10.door.rotation.y > -1.5) E10.door.rotation.y = Math.max(-1.5, E10.door.rotation.y - dt * 1.4);
+  if (E10.opening && T < 27) { camYaw = angleLerp(camYaw, Math.atan2(gm.position.x - P.pos.x, gm.position.z - P.pos.z), dt * 1.6); if (!P.moving) P.yaw = angleLerp(P.yaw, camYaw, dt * 4); } // (he turns to the light)
+  if (E10.slide >= 0 && !E10.collarIn) { E10.slide += dt; const k = smooth(Math.min(1, E10.slide / 1.3)), from = new V3(gm.position.x, 0.12, gm.position.z - 1), to = new V3(P.pos.x + 0.6, 0.12, P.pos.z + 2.2); E10.collar.position.lerpVectors(from, to, k); E10.collar.rotation.set(-Math.PI / 2, 0, E10.slide * 6); if (k >= 1) { E10.collarIn = true; collarPlace.pos.set(to.x, 0, to.z); SFX.land(); } }
+  if (E10.collarIn && !E10.collarHeld) collarPlace.pos.set(E10.collar.position.x, 0, E10.collar.position.z);
+  // the old man outside the bars, my sword gold in his hand; the dragons asleep; Cleo beside me
+  if (gm.visible) { walkAnim(gm, t, false, false, dt); u.armR.rotation.x = -0.5; gm.rotation.y = angleLerp(gm.rotation.y, Math.atan2(P.pos.x - gm.position.x, P.pos.z - gm.position.z), dt * 3); }
+  const lyingHead = beastAt(b, new V3(2, 5.7, 12)); b.headPos.lerp(lyingHead, 1 - Math.exp(-dt * 3)); b.fold = 1; b.wings.forEach(w => { const sx = w.userData.sx; w.scale.set(0.42, 1, 0.7); w.rotation.z = -sx * 0.9; }); b.jaw.rotation.x = 0.02; placeBeast(b, lyingHead.clone().add(new V3(Math.sin(b.yaw) * 2, -0.6, Math.cos(b.yaw) * 2)));
+  updateTrinity10(dt, t, P.pos);
+  c.position.y = 0; c.rotation.x = 0; c.rotation.y = angleLerp(c.rotation.y, gm.visible ? Math.atan2(gm.position.x - c.position.x, gm.position.z - c.position.z) : 0, dt * 3);
+  for (const [cx, cz, r] of [[b.pos.x, b.pos.z, 7], [DRAGON.pos.x, DRAGON.pos.z, 6.5], [c.position.x, c.position.z, 0.9]]) { const dx = P.pos.x - cx, dz = P.pos.z - cz, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { P.pos.x = cx + dx / d * r; P.pos.z = cz + dz / d * r; } } // (not through them)
+}
+function voteCard10() { // the show's newest vote
+  menuOpen = true; menuKind = "vote10";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do I put it on, or do I walk out?</h2>
+    <div class="pausebtns"><button class="btn" data-vote10="a">A: Put it on. I stay here. He teaches me. They go free and forget me.</button>
+    <button class="btn" data-vote10="b">B: Walk out. Cleo and I remember. No color. My dragons stay asleep for good.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours.</p></div>`;
+  $("menu").hidden = false;
+}
+function castVote10(v) {
+  if (menuKind === "vote10") closeMenu(); if (E10.stage === "done") return;
+  E10.stage = "done"; S.vote10 = v; toast(v === "a" ? "You said: put it on." : "You said: walk out.", 4);
+  later(2.4, leaveCell);
+}
+function leaveCell() { // the end of the show, so far
+  if (E6.cleo) { E6.cleo.visible = false; E6.cleo.rotation.set(0, 0, 0); } if (DRAGON) showDragon(false); E5.notes = [];
+  const b = E9.beast; if (b) { b.g.visible = b.head.visible = false; b.segs.forEach(([s, r]) => { s.visible = r.visible = false; }); }
+  E10.gm.visible = false; E10.collar.visible = false; scene.add(E10.collar); E10.light.visible = false; E10.beam.visible = false; if (world.cell) world.cell.visible = false; E9.stage = "done";
+  room = null; showGear(); P.pos.set(LIGHTHOUSE.x + 6, 0, LIGHTHOUSE.z + 8); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); SFX.mood("calm");
+  setQuest(13); endCard();
+}
+function tenHint() {
+  if (E10.stage === "deck") return E10.aboard ? (E10.helmetOn ? "He stopped ten feet from me." : "The old man. My teacher.") : "The gold light. It's a man, walking on the sea.";
+  if (E10.stage === "cell") return E10.collarIn && !E10.collarHeld ? `A gold collar, under the bars. ${PRESS} ${KEY.talk}: pick it up.` : E10.collarHeld ? "Put it on, or walk out?" : "No color. The grey half of my knife.";
+  return "Wait for it.";
+}
 function titleScreen() {
   const saved = load();
   $("boot").innerHTML = `<h1>Geoffrey <span>The Traveler</span></h1>
@@ -5356,8 +5586,8 @@ function titleScreen() {
 function endCard() {
   screenOpen = true; $("cap").style.opacity = 0; capTimer = 0; $("toast").hidden = true; toastTimer = 0; SFX.end();
   $("boot").innerHTML = `<h1>To be <span>continued</span></h1>
-    <p class="lines">${S.quest >= 12 ? "That was gold. A summon lights up the sky. Mine went off above the cloud. Nobody saw it but her." : "A purple is one in a hundred thousand. I was looking at ten. Nobody alive has ever seen a gold. Ten purples and a gold. And my parents are still in a cell."}</p>
-    <p>${S.quest >= 12 ? `Do I wait for it, or run? You said: ${S.vote9 === "a" ? "wait for it" : "run"}. The story goes on in the next episode.` : S.quest >= 11 ? "Do I kill it or tame it? The comments said tame it. Next: it's awake." : S.quest >= 10 ? "Do we follow her or go back? The comments said follow her. Next: a mile out to sea, and the sky is full of blue monsters." : S.quest >= 9 ? "Do I ride out or hold him back? The comments said ride out. Next: behind the lighthouse, three blue monsters guard a shed. Cleo, Trinity, and my first purple." : S.quest >= 8 ? "Do I spare him or end him? The comments said spare him. Next: he's mine. Cleo, the sea gate, and two hundred eels." : "Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon."}</p>
+    <p class="lines">${S.quest >= 13 ? "He left me one thing. Half a knife. The grey half. Nobody ever takes the grey." : S.quest >= 12 ? "That was gold. A summon lights up the sky. Mine went off above the cloud. Nobody saw it but her." : "A purple is one in a hundred thousand. I was looking at ten. Nobody alive has ever seen a gold. Ten purples and a gold. And my parents are still in a cell."}</p>
+    <p>${S.quest >= 13 ? `Do I put it on, or do I walk out? You said: ${S.vote10 === "a" ? "put it on" : "walk out"}. The story goes on in the next episode.` : S.quest >= 12 ? `Do I wait for it, or run? You said: ${S.vote9 === "a" ? "wait for it" : "run"}. The story goes on in the next episode.` : S.quest >= 11 ? "Do I kill it or tame it? The comments said tame it. Next: it's awake." : S.quest >= 10 ? "Do we follow her or go back? The comments said follow her. Next: a mile out to sea, and the sky is full of blue monsters." : S.quest >= 9 ? "Do I ride out or hold him back? The comments said ride out. Next: behind the lighthouse, three blue monsters guard a shed. Cleo, Trinity, and my first purple." : S.quest >= 8 ? "Do I spare him or end him? The comments said spare him. Next: he's mine. Cleo, the sea gate, and two hundred eels." : "Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon."}</p>
     <p>${S.summons} summons, ${S.kills} monsters, ${S.items.filter(n => GEAR[n]).length} pieces of gear.</p>
     <div class="row"><button class="btn" id="keep">Keep exploring</button><button class="btn alt" id="again">Play again</button><a class="btn alt" href="https://www.instagram.com/rarityadventures/" target="_blank" rel="noopener">Watch the show</a></div>`;
   $("screen").hidden = false;
@@ -5427,6 +5657,10 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     worm: () => { const sn = WORM.head.clone().addScaledVector(WORM.dir, 2.2), toC = new V3(PIT.x - sn.x, 0, PIT.z - sn.z); if (toC.lengthSq() > 1e-4) toC.normalize(); const st = sn.clone().addScaledVector(toC, 2.4);
       return { state: WORM.state, alive: WORM.alive, hits: WORM.hits, dives: WORM.dives, noKnife: WORM.noKnife, muzzled: WORM.muzzled, down: WORM.down > 0, holding: !!(room && room.bucket && !WORM.muzzled), segs: WORM.segs.filter(x => x.visible).length,
         knife: WORM.knifeSpot ? { x: WORM.knifeSpot.x, z: WORM.knifeSpot.z } : null, bucket: WORM.bucketAt ? { x: WORM.bucketAt.x, z: WORM.bucketAt.z } : null, snout: { x: sn.x, y: sn.y, z: sn.z }, stand: { x: st.x, z: st.z }, head: { x: WORM.head.x, y: +WORM.head.y.toFixed(1), z: WORM.head.z } }; },
+    ep10: () => ({ stage: E10.stage, t: E10.t, t2: E10.t2, room: room ? room.kind : "", notes: E5.notes.map(n => n[0]), aboard: !!E10.aboard, helmet: !!E10.helmetOn, gmDist: E10.gm ? +distXZ(E10.gm.position, P.pos).toFixed(1) : -1,
+      asleep: { trinity: !!E10.sleepTrin, beast: !!E10.sleepBeast, cleo: !!E10.sleepCleo }, gear: [G.chest, G.helm, G.cape, G.bootL, G.gauntR].some(m => m.visible), green: heldKnife2.visible, sword: !!(E10.gm && E10.gm.userData.sword.visible),
+      collarIn: !!E10.collarIn, collarHeld: !!E10.collarHeld, near: near && near.verb, fog: (room && room.fog) || "", door: E10.door ? +E10.door.rotation.y.toFixed(2) : 0, heads: DRAGON ? DRAGON.heads.filter(h => h.alive).length : 0 }),
+    toEp10: () => { closeMenu(); timers.length = 0; S.quest = 12; startEp10(); },
     toEp9: () => { closeMenu(); timers.length = 0; S.quest = 11; startEp9(); },
     toEp8: () => { closeMenu(); timers.length = 0; S.quest = 10; startEp8(); },
     toEp7: () => { closeMenu(); timers.length = 0; S.quest = 9; startEp7(); },
