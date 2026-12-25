@@ -1323,13 +1323,7 @@ function house(x, z, rot, w = 8, d = 7, sign) {
     m.scale.set(s, s * rand(0.4, 1), s); m.position.set(x, 0.3 * s, z); m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3)); g.add(m);
     if (lit < 9 && i % 9 === 0) { const gl = glow(HEX.grey, 2.2); gl.position.set(x, 0.8, z); g.add(gl); lit++; }
   }
-  // the Scrapworm, the thing down here that eats it: a pale segmented tube with a round mouth full of teeth
-  world.eater = [];
-  const wormM = lam(0xa8cdb6);
-  for (let i = 0; i < 11; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.95 - i * 0.05, 12, 10), wormM); s.scale.z = 1.25; g.add(s); world.eater.push(s); }
-  const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.62, 16), basic(0x1a1d1f)); mouth.position.z = 1.06; world.eater[0].add(mouth);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, t = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 4), basic(0xf2f3f4)); t.position.set(Math.cos(a) * 0.5, Math.sin(a) * 0.5, 1.08); t.rotation.z = a + Math.PI / 2; world.eater[0].add(t); }
-  world.wormBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.34, 0.7, 12), lam(0x9aa1a8)); world.wormBucket.rotation.x = Math.PI / 2; world.wormBucket.position.z = 1.1; world.wormBucket.visible = false; world.eater[0].add(world.wormBucket);
+  // (the Scrapworm lives in world space: see buildScrapworm)
   // the way out: an arched tunnel of light in the wall, and a spiked gate that drops as the seconds run out
   const ez = PIT_DRAIN.z - PIT.z - 2.2, arch = new THREE.Group(); arch.position.set(0, 0, ez); g.add(arch);
   world.drainRing = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.6), new THREE.MeshBasicMaterial({ color: 0xf4f6f8, transparent: true, opacity: .25 })); world.drainRing.position.y = 1.8;
@@ -2002,8 +1996,8 @@ const QUESTS = [
     hint: () => total() >= 3 ? "Visit your dad at the prison door." : "Hunt three more sparks in the woods.",
     target: () => total() >= 3 ? prisonDoor.pos : nearestFoe("hare") },
   { title: "Ten seconds",
-    hint: () => room && room.lock ? "The drain is closing. Run for the light!" : "Ninety-five summons in a hundred are junk. This is where it goes.",
-    target: () => room && room.kind === "pit" ? (room.lock ? PIT_DRAIN : BUCKET) : null },
+    hint: () => room && room.kind === "pit" ? pitHint() : "Ninety-five summons in a hundred are junk. This is where it goes.",
+    target: () => room && room.kind === "pit" ? (room.lock || !WORM.alive ? PIT_DRAIN : WORM.noKnife ? (room.bucket || WORM.muzzled ? WORM.knifeSpot : WORM.bucketAt) : WORM.head) : null },
   { title: "Hounds come here at night",
     hint: () => room && room.kind === "sink" ? `${PRESS} ${KEY.summon} to summon. Nobody sees in here. Swing before the air runs out.` : S.sinkDead.length ? "Nine hounds, one swing. Then go hunting." : "Nine of them. Run.",
     target: () => room ? null : S.sinkDead.length ? nearestFoe("hound") : nearestSinkhole() },
@@ -2314,16 +2308,135 @@ function enterVisit() {
     ["", "One in a hundred thousand. Twice. Every eye was on him. So nobody saw me jump.", "ep2_21"],
   ], enterPit);
 }
+// ---------------- the Scrapworm (episode 2, the bottom of the drain) ----------------
+// The show: dark slate barrels like a giant eel, a long flat-topped snout full of white icicle fangs, one round eye. It rears
+// up behind him and dives jaws-first; he stabs its mouth and drags the knife along its body: nothing ("I could only see what
+// my knife lit up"). It knocks the knife away into the dark, and him down. He grabs a grey bucket, worth nothing; it bites,
+// and the bucket jams over its snout: it fit. He snatches the knife back up, one slash into the bucketed head: scrap.
+const WORM = { segs: [], trail: [], state: "off", st: 0, a: 0, next: 0, hits: 0, dives: 0, alive: false, noKnife: false, muzzled: false, down: 0, shards: [],
+  head: new V3(), dir: new V3(0, 0, -1), from: new V3(), to: new V3() };
+(function buildScrapworm() {
+  const slate = lam(0x4a5057), band = basic(0x8d939b), FANG = basic(0xf2f3f4), fang = new THREE.ConeGeometry(0.09, 0.55, 5);
+  for (let i = 0; i < 15; i++) { // stacked barrels, each with a pale band and the show's pale outline
+    const r = 0.95 - i * 0.035, s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1.5, 14), slate), o = new THREE.Mesh(s.geometry, RIM), b = new THREE.Mesh(new THREE.TorusGeometry(r + 0.02, 0.05, 4, 18), band);
+    o.scale.set(1.07, 1.02, 1.07); b.rotation.x = Math.PI / 2; b.position.y = 0.72; s.add(o, b); s.visible = false; scene.add(s); WORM.segs.push(s);
+  }
+  const head = new THREE.Group(); head.visible = false; scene.add(head); WORM.headG = head;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.75, 4.2), slate); top.position.set(0, 0.25, 1.6); head.add(top);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.75, 14, 1, false, -Math.PI / 2, Math.PI), slate); tip.position.set(0, 0.25, 3.7); head.add(tip);
+  for (const m of [top, tip]) { const o = new THREE.Mesh(m.geometry, RIM); o.scale.set(1.06, 1.12, 1.04); m.add(o); }
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.15, 0); head.add(jaw); WORM.jaw = jaw; // (hinged at the back)
+  const low = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 3.9), slate); low.position.set(0, -0.2, 1.75); jaw.add(low); const lowO = new THREE.Mesh(low.geometry, RIM); lowO.scale.set(1.06, 1.15, 1.04); low.add(lowO);
+  for (let i = 0; i < 11; i++) { const f = new THREE.Mesh(fang, FANG); f.position.set((i % 2 ? 1 : -1) * 0.68, -0.32, 0.4 + i * 0.32); f.rotation.x = Math.PI; head.add(f); } // icicle fangs hanging down
+  for (let i = 0; i < 8; i++) { const f = new THREE.Mesh(fang, FANG); f.scale.y = 0.8; f.position.set((i % 2 ? 1 : -1) * 0.58, 0.18, 0.6 + i * 0.4); jaw.add(f); } // and up
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.05, 4.0), basic(HEX.green)); lip.position.set(0, -0.13, 1.6); head.add(lip); // (its mouth line, green in the knife's light)
+  for (const sx of [-1, 1]) { // one round eye a side, near the back: white, a dark ring, a pale middle
+    const e = new THREE.Group(); e.position.set(sx * 0.81, 0.35, 0.5); e.rotation.y = sx * Math.PI / 2; head.add(e);
+    const w = new THREE.Mesh(new THREE.CircleGeometry(0.34, 16), FANG), ring = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.24, 16), basic(0x1a1c1f)), c = new THREE.Mesh(new THREE.CircleGeometry(0.1, 12), basic(0xd9dde2));
+    ring.position.z = 0.01; c.position.z = 0.02; e.add(w, ring, c);
+  }
+  WORM.snoutBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.72, 1.6, 14), basic(0x9aa1a8)); WORM.snoutBucket.rotation.x = -Math.PI / 2; WORM.snoutBucket.position.set(0, 0.05, 3.7); WORM.snoutBucket.visible = false; head.add(WORM.snoutBucket);
+  { const o = new THREE.Mesh(WORM.snoutBucket.geometry, RIM); o.scale.set(1.08, 1.04, 1.08); WORM.snoutBucket.add(o); for (const sx of [-1, 1]) { const em = new THREE.Mesh(new THREE.CircleGeometry(0.28, 5), basic(0x16181c)); em.position.set(sx * 0.87, 0, 0); em.rotation.y = sx * Math.PI / 2; WORM.snoutBucket.add(em); } }
+})();
+const pitClamp = (v, r) => { const dx = v.x - PIT.x, dz = v.z - PIT.z, d = Math.hypot(dx, dz); if (d > r) { v.x = PIT.x + dx / d * r; v.z = PIT.z + dz / d * r; } return v; };
+function startWorm() { // (the pit: it circles out in the dark)
+  Object.assign(WORM, { alive: true, state: "circle", st: 0, a: Math.PI * 0.15, next: 6.2, hits: 0, dives: 0, noKnife: false, muzzled: false, down: 0, disarmed: false, knifeFly: null, knifeSpot: null, bucketAt: null });
+  WORM.segs.forEach(s => { s.visible = true; }); WORM.headG.visible = true; WORM.snoutBucket.visible = false; WORM.jaw.rotation.x = 0;
+  if (WORM.handBucket) WORM.handBucket.visible = false; if (WORM.knifeM) WORM.knifeM.visible = false;
+  WORM.trail.length = 0; for (let i = 0; i < 170; i++) { const a = WORM.a - i * 0.02; WORM.trail.push(new V3(PIT.x + Math.cos(a) * 10, 1.1, PIT.z + Math.sin(a) * 10)); }
+  WORM.head.copy(WORM.trail[0]);
+}
+function wormDisarm() { // impact: the knife spins away into the dark and lands as a distant green glow; he's knocked down
+  WORM.noKnife = true; WORM.disarmed = true; WORM.down = 1.4; WORM.downAt = P.pos.clone(); shakeT = .5; flash("rgba(255, 255, 255, .5)", .5); SFX.hit(P.pos);
+  if (!WORM.knifeM) { WORM.knifeM = new THREE.Mesh(flyG, knifeLit); WORM.knifeM.add(glow(HEX.green, 2.8)); scene.add(WORM.knifeM); }
+  const side = P.pos.x > PIT.x ? -1 : 1; WORM.knifeSpot = pitClamp(new V3(PIT.x + side * rand(7, 9), 0.25, clamp(P.pos.z - 3, PIT.z - 10, PIT.z + 10)), 12.5);
+  WORM.knifeFly = { from: P.pos.clone().add(new V3(0, 1.5, 0)), t: 0 }; WORM.knifeM.visible = true;
+  if (!room.bucket) { const b = pitClamp(new V3(P.pos.x - side * 2.2, 0, P.pos.z + 0.6), 13.5); world.bucket.position.set(b.x - PIT.x, 0.3, b.z - PIT.z); world.bucket.visible = true; WORM.bucketAt = b; } // (a grey bucket on the junk beside him)
+}
+function wormJam() { // it bites straight down; the bucket jams over its snout like a muzzle
+  WORM.muzzled = true; WORM.snoutBucket.visible = true; if (WORM.handBucket) WORM.handBucket.visible = false; WORM.state = "thrash"; WORM.st = 0; WORM.a = Math.atan2(WORM.head.z - PIT.z, WORM.head.x - PIT.x); SFX.hit(WORM.head); shakeT = .35;
+  playClip("ep2_25", "It fit."); caption("IT *FIT*", CSS.grey, 1.6);
+}
+function wormContact() {
+  if (room.bucket && !WORM.muzzled) return wormJam();
+  if (!WORM.noKnife && (WORM.disarmed || WORM.dives >= 3 || (WORM.hits >= 3 && WORM.dives >= 2))) return wormDisarm();
+  const away = new V3(P.pos.x - WORM.head.x, 0, P.pos.z - WORM.head.z); if (away.lengthSq() < 1e-4) away.copy(WORM.dir).setY(0); away.normalize(); // knocked back
+  pitClamp(P.pos.addScaledVector(away, 2.4), PIT.r - 0.5); SFX.hit(P.pos); shakeT = .3; if (WORM.noKnife) { WORM.down = 1; WORM.downAt = P.pos.clone(); }
+}
+function killWorm() { // one green slash into the bucketed head: it bursts into grey and green scrap, and three sparks
+  WORM.alive = false; WORM.state = "dead"; shakeT = .5; flash("rgba(160, 255, 190, .55)", .55); SFX.kill(WORM.head); ringFx(WORM.head, 6, HEX.green);
+  [WORM.head.clone(), ...WORM.segs.map(s => s.position.clone())].forEach((p, i) => { for (let k = 0; k < 3; k++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(rand(0.2, 0.6), rand(0.1, 0.4), rand(0.2, 0.7)), k === 0 && i % 3 === 0 ? basic(HEX.green) : lam(0x6f757c)); m.position.copy(p); scene.add(m);
+    WORM.shards.push({ m, v: new V3(rand(-6, 6), rand(4, 10), rand(-6, 6)), t: 0, spin: new V3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) }); } });
+  WORM.segs.forEach(s => { s.visible = false; }); WORM.headG.visible = false;
+  give("grey", 3); picked("+3 GREY", CSS.grey); SFX.spark("grey"); S.kills++;
+  later(1.8, () => { if (room && room.kind === "pit" && !room.lock) pitLock(); });
+}
+function pitSwing() {
+  if (P.cd > 0 || WORM.down > 0) return;
+  if (WORM.noKnife) { P.cd = 0.4; picked("MY KNIFE IS OUT IN THE DARK", CSS.green); return; }
+  P.cd = 0.45; P.swing = 0.25; SFX.swing(); ringFx(P.pos, 4.5, HEX.green, 1.2, P.yaw);
+  if (!WORM.alive) return;
+  const snout = WORM.head.clone().addScaledVector(WORM.dir, 2.2); let best = null, bd = 4.8;
+  for (const p of [snout, WORM.head, ...WORM.segs.map(s => s.position)]) { const d = distXZ(p, P.pos); if (d < bd && p.y < 4.5) { bd = d; best = p; } }
+  if (!best) return;
+  P.yaw = Math.atan2(best.x - P.pos.x, best.z - P.pos.z);
+  if (WORM.muzzled && distXZ(snout, P.pos) < 5.4) return killWorm();
+  WORM.hits++; SFX.hit(best); ringFx(best, 2.2, HEX.green); // (it only lights it up)
+}
+function updateWorm(dt, t) {
+  for (let i = WORM.shards.length - 1; i >= 0; i--) { const s = WORM.shards[i]; s.t += dt; s.v.y -= 22 * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += s.spin.x * dt; s.m.rotation.y += s.spin.y * dt;
+    if (s.m.position.y < 0.15) { s.m.position.y = 0.15; s.v.multiplyScalar(0.4); s.v.y = Math.abs(s.v.y); s.spin.multiplyScalar(0.5); } if (s.t > 4) { scene.remove(s.m); WORM.shards.splice(i, 1); } }
+  if (WORM.knifeFly) { const kf = WORM.knifeFly; kf.t += dt; const k = Math.min(1, kf.t / 0.9); WORM.knifeM.position.lerpVectors(kf.from, WORM.knifeSpot, k); WORM.knifeM.position.y += 4 * Math.sin(Math.PI * k); WORM.knifeM.rotation.z += dt * 25;
+    if (k >= 1) { WORM.knifeFly = null; WORM.knifeM.rotation.set(Math.PI / 2, 0, 0.6); WORM.knifeM.position.y = 0.25; } }
+  if (WORM.noKnife && !WORM.knifeFly && WORM.knifeSpot && WORM.down <= 0 && distXZ(P.pos, WORM.knifeSpot) < 1.6) { WORM.noKnife = false; WORM.knifeM.visible = false; SFX.catchKnife(); picked("MY KNIFE", CSS.green); } // (snatched back up)
+  if (WORM.down > 0) { WORM.down -= dt; P.pos.x = WORM.downAt.x; P.pos.z = WORM.downAt.z; }
+  if (!WORM.alive) return;
+  const W = WORM; W.st += dt; let want = null, fast = 8, jaw = 0.05;
+  if (W.state === "circle") {
+    W.a += dt * 0.55; want = new V3(PIT.x + Math.cos(W.a) * 10, 1.1, PIT.z + Math.sin(W.a) * 10); W.dir.set(-Math.sin(W.a), 0, Math.cos(W.a));
+    W.next -= dt; if (W.next <= 0 && W.down <= 0) { W.state = "rear"; W.st = 0; W.from.copy(W.head); const f = new V3(Math.sin(camYaw), 0, Math.cos(camYaw)); W.to.copy(pitClamp(P.pos.clone().addScaledVector(f, 6.5), 12)).setY(6.5); }
+  } else if (W.state === "rear") { // it rears up behind him
+    const k = smooth(Math.min(1, W.st / 1.1)); W.head.lerpVectors(W.from, W.to, k); W.dir.copy(new V3(P.pos.x, 1, P.pos.z).sub(W.head).normalize()); jaw = 0.7 * k;
+    if (W.st >= 1.1) { W.state = "dive"; W.st = 0; W.from.copy(W.head); W.dives++; const dx = P.pos.x - W.head.x, dz = P.pos.z - W.head.z, dl = Math.hypot(dx, dz) || 1; W.off = new V3(-dz / dl, 0, dx / dl).multiplyScalar(room.bucket && !W.muzzled ? 0 : 1.7); W.to.set(P.pos.x + W.off.x, 0.9, P.pos.z + W.off.z); }
+  } else if (W.state === "dive") { // jaws first
+    if (W.dives >= 3 || W.disarmed || room.bucket) W.to.set(P.pos.x + W.off.x, 0.9, P.pos.z + W.off.z); // (the one that counts finds him)
+    const k = Math.min(1, W.st / 0.5); W.head.lerpVectors(W.from, W.to, k * k); const d = W.to.clone().sub(W.from); if (d.lengthSq() > 1e-4) W.dir.copy(d.normalize()); jaw = 0.75;
+    if (k >= 1) { W.state = "pass"; W.st = 0; W.dir.setY(0).normalize(); if (distXZ(W.head, P.pos) < 2.8) wormContact(); }
+  } else if (W.state === "pass") { // its long body sweeps by
+    W.head.addScaledVector(W.dir, 9 * dt); W.head.y += (1.1 - W.head.y) * Math.min(1, dt * 6); pitClamp(W.head, 13);
+    if (W.st > 1) { W.state = "circle"; W.st = 0; W.next = room.bucket ? 1.2 : 2.6; W.a = Math.atan2(W.head.z - PIT.z, W.head.x - PIT.x); }
+  } else if (W.state === "thrash") { // the bucket stuck on: it thrashes about, blind
+    W.a += dt * 0.4; want = new V3(PIT.x + Math.cos(W.a) * 8.5, 1.3 + Math.sin(t * 7) * 0.4, PIT.z + Math.sin(W.a) * 8.5);
+    W.dir.set(-Math.sin(W.a), Math.sin(t * 9) * 0.3, Math.cos(W.a)).normalize(); fast = 2.5;
+  }
+  if (want) W.head.lerp(want, 1 - Math.exp(-dt * fast));
+  W.jaw.rotation.x += ((W.muzzled ? 0 : jaw) - W.jaw.rotation.x) * Math.min(1, dt * 10);
+  W.headG.position.copy(W.head); W.headG.lookAt(W.head.clone().add(W.dir)); if (W.state === "thrash") W.headG.rotateZ(Math.sin(t * 18) * 0.3);
+  if (W.head.distanceTo(W.trail[0]) > 0.2) { W.trail.unshift(W.head.clone()); if (W.trail.length > 240) W.trail.pop(); }
+  let acc = 0, k = 1; const back = W.dir.clone().negate();
+  W.segs.forEach((s, i) => { // each barrel down the path its head took
+    const want = 1.1 + i * 1.5; while (k < W.trail.length - 1 && acc + W.trail[k - 1].distanceTo(W.trail[k]) < want) { acc += W.trail[k - 1].distanceTo(W.trail[k]); k++; }
+    const p = W.trail[Math.min(k, W.trail.length - 1)], q = W.trail[Math.min(k + 1, W.trail.length - 1)], d = p.clone().sub(q); s.position.copy(p); if (d.lengthSq() > 1e-6) s.quaternion.setFromUnitVectors(UP, d.normalize()); else s.quaternion.setFromUnitVectors(UP, back);
+  });
+  if (W.down <= 0) { for (const p of [W.head, W.head.clone().addScaledVector(W.dir, 2.2), ...W.segs.map(s => s.position)]) { if (p.y > 2.4) continue; const dx = P.pos.x - p.x, dz = P.pos.z - p.z, d = Math.hypot(dx, dz); if (d < 1.3 && d > 1e-4) { P.pos.x = p.x + dx / d * 1.3; P.pos.z = p.z + dz / d * 1.3; } } pitClamp(P.pos, PIT.r); }
+}
+function pitHint() {
+  if (room && room.lock) return "The drain is closing. Run for the light!";
+  if (!WORM.alive) return "Run for the light.";
+  if (WORM.muzzled) return WORM.noKnife ? "It fit. Get your knife back: its glow, out in the dark." : "One slash into the bucketed head.";
+  if (WORM.noKnife) return room.bucket ? "It's coming again." : "So I grabbed a grey bucket. Worth nothing.";
+  return "Something down here eats it. I could only see what my knife lit up.";
+}
 function enterPit() {
   world.dadGlow.visible = false;
   S.quest = 2; S.visited = true;
   room = { kind: "pit", from: new V3(DRAIN.x, 0, DRAIN.z), t: 0, lock: false, timer: 10, bucket: false, grace: 0 };
   clearKnives(); P.pos.set(PIT_START.x, 0, PIT_START.z); P.yaw = Math.PI; camYaw = Math.PI; camPitch = 0.4; snapCamera();
-  world.bucket.visible = true; world.wormBucket.visible = false; world.drainRing.material.opacity = .25;
+  world.bucket.visible = false; startWorm(); world.drainRing.material.opacity = .25; // (the bucket turns up when he needs it)
   caption("WHERE THE *GREYS* GO", CSS.grey); card("NINETY-FIVE", "summons in 100 are junk");
   playClip("ep2_22", "Ninety-five summons in a hundred are junk. This is where it goes.");
   later(4.5, () => { if (room && room.kind === "pit" && !room.lock) { playClip("ep2_23", "And something down here eats it. I could only see what my knife lit up."); card("SCRAPWORM", "", "#ffffff", true); } });
-  later(11, () => { if (room && room.kind === "pit" && !room.lock) pitLock(); });
   save();
 }
 function pitLock() {
@@ -2377,9 +2490,9 @@ function roomSwing() {
   if (room.kind === "shore") return shoreSwing();
   if (room.kind === "ocean") return ocean8Swing();
   if (room.kind === "ship") return shipSwing();
-  if (room.kind === "visit" || room.kind === "house" || (room.kind === "pit" && P.cd > 0)) return;
-  P.cd = 0.5; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(room.kind !== "pit");
-  if (room.kind === "pit") { ringFx(P.pos, 4.5, HEX.green); return; }
+  if (room.kind === "pit") return pitSwing();
+  if (room.kind === "visit" || room.kind === "house") return;
+  P.cd = 0.5; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(true);
   ringFx(P.pos, 13, room.kind === "mother" ? HEX.blue : HEX.green);
   shakeT = .35;
   if (room.kind === "sink") sinkSwing(); else motherSwing();
@@ -2910,7 +3023,7 @@ function updatePlayer(dt, t) {
   if (P.swing > 0) { player.userData.armBusy = true; player.userData.armR.rotation.x = -2.2 + (1 - P.swing / 0.25) * 2.6; }
   else if (!P.knives.length && player.userData.armBusy) player.userData.armBusy = false;
   player.rotation.z = E5.hang ? Math.PI : 0; // (upside down, his greaves stuck to the chain roof)
-  if (E1.pin) { // pinned on his back under its jaws, half a knife held up against its teeth
+  if (E1.pin || (room && room.kind === "pit" && WORM.down > 0)) { // pinned on his back under its jaws (or knocked down by the Scrapworm), half a knife held up against its teeth
     const u = player.userData; player.rotation.x = -1.38; player.position.y = P.pos.y + 0.32;
     u.armR.rotation.x = u.armL.rotation.x = -1.5 + Math.sin(t * 30) * 0.03; u.foreR.rotation.x = u.foreL.rotation.x = -0.55;
     u.legL.rotation.x = -0.55; u.shinL.rotation.x = 1.0; u.legR.rotation.x = -0.12; u.shinR.rotation.x = 0.25;
@@ -2919,7 +3032,7 @@ function updatePlayer(dt, t) {
   const wrapped = (!room && inTown(P.pos)) || (room && room.kind === "house"), hidden = room && room.kind === "visit"; // wrapped like a stick in town and indoors
   heldKnife.material = knifeGuard.material = S.knife === "half" ? knifeHalf : wrapped ? knifeWrapped : knifeLit; heldKnife.scale.y = S.knife === "half" ? 0.55 : 1;
   const halves = !!S.halves && S.knife === "green"; if (halves) { heldKnife.material = knifeGuard.material = knifeHalf; heldKnife.scale.y = 0.55; } // the grey hilt half
-  heldKnife.visible = !hidden && !P.knives.length && !PRO.on && S.knife !== "none"; // the kid has no knife yet, nor does Geoffrey before his summon
+  heldKnife.visible = !hidden && !P.knives.length && !PRO.on && S.knife !== "none" && !(room && room.kind === "pit" && WORM.noKnife); // the kid has no knife yet, nor does Geoffrey before his summon
   heldKnife2.visible = heldKnife.visible && halves; heldKnife2.material = wrapped ? knifeWrapped : knifeLit;
   if (G.goldSword.visible) heldKnife.visible = heldGlow.visible = false; // (the sword in his right hand)
   heldGlow.visible = !wrapped && heldKnife.visible && S.knife !== "half";
@@ -3097,12 +3210,11 @@ function updateRoom(dt, t) {
     return;
   }
   if (room.kind === "pit") {
-    world.eater.forEach((s, i) => { const a = t * 0.35 - i * 0.16; s.position.set(Math.cos(a) * (PIT.r + 1.5), 0.7 + Math.sin(t * 2 + i) * 0.2, Math.sin(a) * (PIT.r + 1.5)); });
-    world.eater[0].rotation.y = -t * 0.35; // the Scrapworm's mouth leads the way round
-    if (!room.bucket && distXZ(P.pos, BUCKET) < 1.7) {
-      room.bucket = true; world.bucket.visible = false; world.wormBucket.visible = true; S.junk++; picked("+1 GREY BUCKET", CSS.grey); SFX.spark("grey");
-      playClip("ep2_24", "So I grabbed a grey bucket. Worth nothing."); card("GREY", "A bucket", CSS.grey); later(3.1, () => { if (room && room.kind === "pit") { playClip("ep2_25", "It fit."); caption("IT *FIT*", CSS.grey, 1.6); } });
-      later(2.2, () => { if (room && room.kind === "pit" && !room.lock) pitLock(); });
+    updateWorm(dt, t);
+    if (!room.bucket && WORM.bucketAt && world.bucket.visible && distXZ(P.pos, WORM.bucketAt) < 1.7) { // "So I grabbed a grey bucket. Worth nothing."
+      room.bucket = true; world.bucket.visible = false; S.junk++; picked("+1 GREY BUCKET", CSS.grey); SFX.spark("grey");
+      if (!WORM.handBucket) { WORM.handBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.27, 0.6, 12), basic(0x9aa1a8)); WORM.handBucket.position.set(0, -0.42, 0.1); player.userData.handL.add(WORM.handBucket); }
+      WORM.handBucket.visible = true; playClip("ep2_24", "So I grabbed a grey bucket. Worth nothing."); card("GREY", "A bucket", CSS.grey); if (WORM.state === "circle") WORM.next = Math.min(WORM.next, 2.4);
     }
     world.gate.position.y = room.lock ? 2.9 + 2.3 * clamp(room.timer / 10, 0, 1) : 5.2; // the spiked gate drops as the seconds run out
     if (room.lock) {
@@ -3218,6 +3330,7 @@ function updateCamera(dt) {
   if (E5.hang) target.y -= 4.4;
   if (room && room.kind === "shore" && E7.mon && E7.mon.alive && E7.mon.rise > 0.2) target.lerp(E7.mon.head.position, 0.3);
   if (room && room.kind === "cage" && (E6.stage === "tame" || E6.stage === "lore") && DRAGON) target.lerp(new V3(DRAGON.pos.x, 13, DRAGON.pos.z), 0.3);
+  if (room && room.kind === "pit" && WORM.alive && distXZ(WORM.head, P.pos) < 14) target.lerp(WORM.head, 0.25);
   if (room && room.kind === "ship" && E9.beast && (E9.awake || E9.fly) && !E9.onBack && !E9.drop) target.lerp(E9.beast.headPos, E9.fly ? 0.25 : 0.22);
   const off = new V3(-Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(dist);
   const want = target.clone().add(off); if (room && room.kind === "cage") want.y = Math.min(want.y, CAGE.h - 1.2);
@@ -5311,6 +5424,9 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     ep9: () => ({ stage: E9.stage, rope: !!E9.rope, fly: !!E9.fly, sword: has("Gold sword"), lit: !!E9.swordLit, cloudCut: !!(world.cloudHalves && world.cloudHalves[0].visible), armHurt: !!S.armHurt, heads: DRAGON ? DRAGON.heads.filter(h => h.alive).map(h => h.col) : [], onBack: !!E9.onBack, near: near && near.verb, y: +P.pos.y.toFixed(1), notes: E5.notes.map(n => n[0]),
       light: +E9.light.toFixed(2), awake: !!E9.awake, mast: !!E9.mastDown, crowsDown: E9.crows.filter(c => !c.alive).length, horns: E9.beast ? E9.beast.horn.filter(h => h.visible).length : 0, eyes: E9.beast ? E9.beast.eyes.filter(e => e.visible).length : 0, held: !!E9.held, carry: !!E9.carry, tooth: !!(E9.tooth && E9.tooth.visible),
       headFirst: E9.beast && E9.vel && E9.vel.lengthSq() > 4 ? new V3(0, 0, 1).applyAxisAngle(UP, E9.beast.yaw).dot(E9.vel) > 0 : null, swordHand: G.goldSword.parent === player.userData.handL ? "left" : "right", fog: (room && room.fog) || "", masts: E9.masts ? E9.masts.length : 0, t: E9.t }),
+    worm: () => { const sn = WORM.head.clone().addScaledVector(WORM.dir, 2.2), toC = new V3(PIT.x - sn.x, 0, PIT.z - sn.z); if (toC.lengthSq() > 1e-4) toC.normalize(); const st = sn.clone().addScaledVector(toC, 2.4);
+      return { state: WORM.state, alive: WORM.alive, hits: WORM.hits, dives: WORM.dives, noKnife: WORM.noKnife, muzzled: WORM.muzzled, down: WORM.down > 0, holding: !!(room && room.bucket && !WORM.muzzled), segs: WORM.segs.filter(x => x.visible).length,
+        knife: WORM.knifeSpot ? { x: WORM.knifeSpot.x, z: WORM.knifeSpot.z } : null, bucket: WORM.bucketAt ? { x: WORM.bucketAt.x, z: WORM.bucketAt.z } : null, snout: { x: sn.x, y: sn.y, z: sn.z }, stand: { x: st.x, z: st.z }, head: { x: WORM.head.x, y: +WORM.head.y.toFixed(1), z: WORM.head.z } }; },
     toEp9: () => { closeMenu(); timers.length = 0; S.quest = 11; startEp9(); },
     toEp8: () => { closeMenu(); timers.length = 0; S.quest = 10; startEp8(); },
     toEp7: () => { closeMenu(); timers.length = 0; S.quest = 9; startEp7(); },
