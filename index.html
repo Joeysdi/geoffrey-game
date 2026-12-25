@@ -166,6 +166,10 @@
   .report span { position: absolute; right: 12px; bottom: 10px; transform: rotate(-9deg); border: 2px solid #2e9a4e; color: #2e9a4e; font: 800 12px/1 var(--display);
                  letter-spacing: 2px; padding: 4px 8px; opacity: 0; transition: opacity .15s .9s; }
   .report.on span { opacity: 1; }
+  .report span.red { border-color: #d24848; color: #d24848; }
+  .report .row { font-style: normal; font: 700 15px/1.5 var(--display); letter-spacing: 1px; border-bottom: 1px solid #d8d5ca; padding: 0; }
+  .report .row u { float: right; text-decoration: none; color: #7c8087; }
+  .report .row.x { text-decoration: line-through; text-decoration-thickness: 2px; }
   .heads { position: absolute; left: 50%; top: calc(12px + var(--top)); transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 2; width: max-content; max-width: calc(100vw - 32px);
            font: 700 11px/1.25 var(--display); letter-spacing: 2px; color: #e9ebee; text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, .55); }
   .heads small { display: block; font-size: 9px; letter-spacing: 3px; opacity: .85; }
@@ -237,6 +241,8 @@
   <div class="boss" id="boss" hidden><b id="bossName">Deadwood</b><div class="bar"><i id="bossBar"></i></div></div>
   <div class="knifebar" id="knifeBar" hidden><b>HALF A KNIFE</b><div class="bar"><i id="durBar"></i></div><span id="durNum"></span></div>
   <div class="report" id="report" aria-hidden="true"><small>PATROL REPORT</small><b>ONE DEADWOOD</b><i>KILLED BY</i><em>Sterling</em><span>WITNESSED</span></div>
+  <div class="report" id="paper" aria-hidden="true"></div>
+  <div class="heads" id="topNote" hidden></div>
   <div class="heads" id="heads" hidden><div id="headTop"><small>HEADS</small><div class="dots" id="headDots"></div></div><div id="headNotes"></div></div>
   <div class="meter" id="air" hidden><span id="airlabel">AIR</span><div class="bar"><i id="airbar"></i></div><span id="airnum"></span></div>
   <div class="count" id="count" hidden><i>SECONDS</i><b id="countnum"></b></div>
@@ -293,6 +299,7 @@ const GEAR = {
   "Green boots": { rank: "green", what: "The fast kind. You run faster." },
   "Green breastplate": { rank: "green", what: "Hunters save ten years for one. Bites hurt half as much." },
   "Green rope": { rank: "green", what: "The kind that doesn't let go. It gets you over gaps." },
+  "Blue gauntlet": { rank: "blue", what: "On my knife arm. No time to learn it: it throws my knife out forty feet, all the way around, and brings it back." },
   "Blue greaves": { rank: "blue", what: "They stick to anything. You jump much higher." },
   "Blue helm": { rank: "blue", what: "It sees through the mist." },
   "Purple cloak": { rank: "purple", what: `Pull it over your head and you're gone for five seconds. ${PRESS} ${KEY.cloak}.` },
@@ -1450,6 +1457,7 @@ const G = {};
   G.greaveR = G.greaveL.clone(); u.shinR.add(G.greaveR);
   G.helm = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), basic(HEX.blue)); G.helm.position.y = 2.32; u.headInner.add(G.helm);
   G.scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.34, 8), lam(0x8c96a3)); G.scarf.position.y = -0.24; u.foreR.add(G.scarf);
+  G.gauntR = new THREE.Mesh(cap(0.1, 0.44, 0.085), basic(0x9fd4ff)); G.gauntR.position.y = -0.22; G.gauntR.visible = false; u.foreR.add(G.gauntR); // the blue gauntlet on his knife arm (episode 3)
   // "Green. A collar." (episode 1's second summon): a glowing green ring round his neck, a short chain hanging down the front
   G.collar = new THREE.Group(); const cm = basic(HEX.green);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 20), cm); ring.rotation.x = Math.PI / 2; G.collar.add(ring);
@@ -2008,9 +2016,9 @@ function talkMom() { dialog([["Mom", "When you get three, come home first. I wan
 function talkLandlord() {
   if (S.quest > 0) return dialog([["Rent collector", "Same time next week."]]);
   if (!spend(3)) return dialog([["Rent collector", "Rent is three sparks. By sundown."]]);
-  dialog([["", "Three for the rent."], ["Rent collector", "Same time next week."]], () => {
+  dialog([["", "Three for the rent.", () => card("RENT PAID", "", "#e9ebee"), "ep2_29"]], () => {
     setQuest(1); caption("A VISIT COSTS *THREE*", CSS.green);
-    toast(total() >= 3 ? "That left three. A visit costs three." : "A visit costs three. Back to the woods.");
+    if (total() >= 3) playClip("ep2_08", "That left three. A visit costs three."); else toast("A visit costs three. Back to the woods.");
   });
 }
 function talkSterling() { dialog([["", "Sterling. The governor's son. He needed a thousand tries for one blue."]]); }
@@ -2020,10 +2028,10 @@ function talkDoor() {
   if (!spend(3)) return toast("A visit costs three sparks.");
   S.visited = true; save();
   dialog([
-    ["", "The prison. Biggest thing in town. No windows, one door."],
-    ["", "Sterling was coming out with a new blue."],
-    ["Sterling", "Visiting the thief? Search this one on his way out."],
-    ["", "I had a green knife down my back and ten minutes."],
+    ["", "The prison. Biggest thing in town. No windows, one door.", "ep2_09"],
+    ["", "Sterling was coming out with a new blue.", "ep2_10"],
+    ["Sterling", "Visiting the thief? Search this one on his way out.", "ep2_11"],
+    ["", "I had a green knife down my back and ten minutes.", "ep2_12"],
   ], enterVisit);
 }
 function talkBridge() {
@@ -2040,15 +2048,16 @@ function talkOldMan() {
   if (S.quest > 5) return dialog([["The old man", "In order for me to teach you, you need to prove yourself in the hole."]]);
   dialog([
     ["Geoffrey", "Jill sent me."],
-    ["The old man", "Geoffrey. I've been waiting for you to come. That must mean they have your mom."],
-    ["The old man", "We need to get to work, right now. Better sparks, better odds. But you have the gift. Your odds are better than anyone's."],
-    ["", "The top of the wall was broken off."],
-    ["The old man", "In order for me to teach you, you need to prove yourself in the hole."],
+    ["The old man", "Geoffrey. I've been waiting for you to come. That must mean they have your mom.", "ep4_34"],
+    ["The old man", "We need to get to work, right now.", "ep4_35"],
+    ["The old man", "Better sparks, better odds. But you have the gift. Your odds are better than anyone's.", () => card("THE GIFT", "Better odds than anyone", CSS.gold), "ep4_36"],
+    ["", "The top of the wall was broken off.", () => card("THE WALL OF SUMMONS", "The top row: broken off", "#d24848"), "ep4_37"],
+    ["The old man", "In order for me to teach you, you need to prove yourself in the hole.", "ep4_38"],
   ], () => { setQuest(6); caption("PROVE YOURSELF IN *THE HOLE*", CSS.gold); });
 }
 function talkHole() {
   if (S.quest < 6) return toast("The top of the wall was broken off.");
-  dialog([["", "I climbed down slowly."]], startEp5);
+  dialog(HOLE_LINES, () => { flash("rgba(255, 214, 96, .85)", .8); voteCard4(); });
 }
 
 // ---------------- the knife ----------------
@@ -2125,7 +2134,7 @@ function spin() {
 }
 function still41() {
   caption("STILL *41* FEET", CSS.gold);
-  if (!S.said41) { S.said41 = true; toast("They backed away. Exactly as fast as I ran. I swung anyway. One of them yawned."); }
+  if (!S.said41) { S.said41 = true; playClip("ep4_30", "I ran at them. They backed away. Exactly as fast as I ran. I swung anyway. One of them yawned."); }
 }
 const power = n => n * (has("Purple sword") ? 2 : 1);
 function nearestMonster(pos, r) { let best = null, bd = r; for (const e of enemies) if (e.alive && e.kind !== "hare" && e.g.visible && e.K.active()) { const d = distXZ(e.pos, pos); if (d < bd) { bd = d; best = e; } } return best; }
@@ -2141,7 +2150,7 @@ function hitEnemy(e, n, dir) {
   e.hp -= n; e.hitT = 0.15; e.awake = true; if (dir) e.vel.copy(dir).multiplyScalar(e.K.push);
   if (e.hp > 0) {
     SFX.hit(e.pos);
-    if (e.kind === "thing" && !e.saidUp) { e.saidUp = true; toast("The third one had watched the first two die. Forty feet of knife. It got inside all forty. It got up. So did I."); }
+    if (e.kind === "thing" && !e.saidUp) { e.saidUp = true; playClip("ep4_28", "The third one had watched the first two die. Forty feet of knife. It got inside all forty. It got up. So did I."); }
     return;
   }
   e.alive = false; e.deadT = 0; S.kills++; SFX.kill(e.pos); if (e === E1.boss) later(0.8, ep1BossDown);
@@ -2152,8 +2161,8 @@ function hitEnemy(e, n, dir) {
   if (e.belly) e.belly.visible = false;
   if (e.elite && S.saidBelly < 2) { S.saidBelly++; caption(`THE LIGHT IN ITS BELLY WAS *${RNAME[e.drop]}*`, CSS[e.drop]); }
   if (e.kind === "deadwood" || e.kind === "tree") ash(e.pos);
-  if (e.kind === "thing") { S.thingKills++; if (S.thingKills === 3) toast("Three down. Three sparks. The other three never came close."); }
-  if (S.quest === 3 && S.sinkDead.length && e.story && e.kind === "hound" && !enemies.some(o => o.story && o.kind === "hound" && o.alive)) later(4, motherRises);
+  if (e.kind === "thing") { S.thingKills++; if (S.thingKills === 3) playClip("ep4_29", "Three down. Three sparks. The other three never came close."); }
+  if (S.quest === 3 && S.sinkDead.length && e.story && e.kind === "hound" && !enemies.some(o => o.story && o.kind === "hound" && o.alive)) houndsDown();
 }
 // a guard: three hits. His friends come running, and anyone who catches you still locks you up.
 function goWanted() {
@@ -2281,14 +2290,15 @@ function enterVisit() {
   room = { kind: "visit", from: new V3(PRISON_DOOR.x, 0, PRISON_DOOR.z), t: 0 };
   clearKnives(); P.pos.set(VISIT.x, 0, VISIT.z + 1.6); P.yaw = Math.PI; camYaw = Math.PI + 0.5; camPitch = 0.22; snapCamera(); // from the side, so Dad shows past him
   dialog([
-    ["", "Nine years. He looked at the scarf first. I showed him one inch of green."],
-    ["Dad", "Nobody? Then listen. There are no thieves in here. Everyone in here can do what you did. So they lock us up, and we summon for them."],
-    ["Dad", "That free summon at graduation? It's not a gift. It's how they find us."],
-    ["", "I got half a knife that day. The luckiest thing that ever happened to me."],
-    ["Dad", "The greys go. When nobody's looking, jump."],
-    ["", "Sterling had waited. Three people ahead of me. Two. One. My dad put three greys together."],
-    ["", "And the whole prison turned purple.", () => { world.dadGlow.visible = true; world.prisonGlow.visible = true; flash(CSS.purple); caption("PURPLE. *TWICE.*", CSS.purple); card("PURPLE", "1 in 100,000", CSS.purple); shakeT = .4; SFX.reveal("purple"); }],
-    ["", "One in a hundred thousand. Twice. Every eye was on him. So nobody saw me jump."],
+    ["", "Nine years. He looked at the scarf first. I showed him one inch of green.", "ep2_13"],
+    ["Dad", "Who else has seen that? Nobody? Then listen. There are no thieves in here.", "ep2_14"],
+    ["Dad", "Everyone in here can do what you did. So they lock us up, and we summon for them.", "ep2_15"],
+    ["Dad", "That free summon at graduation? It's not a gift. It's how they find us.", () => paper(`<small>GRADUATION SUMMONS</small><i>NAME \u00b7 COLOR?</i><em class="row">Maren <u>GREY</u></em><em class="row">Tobin <u>GREY</u></em><em class="row x">Geoffrey <u>GREY</u></em><em class="row">Oda <u>GREY</u></em><span>THE TEST</span>`, 8), "ep2_16"],
+    ["", "I got half a knife that day. The luckiest thing that ever happened to me.", "ep2_17"],
+    ["Dad", "The hole by the door. Where the greys go. When nobody's looking, jump.", () => { room.visitEnd = true; }, "ep2_18"],
+    ["", "Sterling had waited. Three people ahead of me. Two. One. My dad put three greys together.", () => { room.queueAt = room.t; }, "ep2_19"],
+    ["", "And the whole prison turned purple.", () => { world.dadGlow.visible = true; world.prisonGlow.visible = true; flash(CSS.purple); caption("PURPLE. *TWICE.*", CSS.purple); card("PURPLE", "1 in 100,000", CSS.purple); shakeT = .4; SFX.reveal("purple"); }, "ep2_20"],
+    ["", "One in a hundred thousand. Twice. Every eye was on him. So nobody saw me jump.", "ep2_21"],
   ], enterPit);
 }
 function enterPit() {
@@ -2298,23 +2308,44 @@ function enterPit() {
   clearKnives(); P.pos.set(PIT_START.x, 0, PIT_START.z); P.yaw = Math.PI; camYaw = Math.PI; camPitch = 0.4; snapCamera();
   world.bucket.visible = true; world.wormBucket.visible = false; world.drainRing.material.opacity = .25;
   caption("WHERE THE *GREYS* GO", CSS.grey); card("NINETY-FIVE", "summons in 100 are junk");
-  toast("Ninety-five summons in a hundred are junk. This is where it goes.");
-  later(4.5, () => { if (room && room.kind === "pit" && !room.lock) { toast("And something down here eats it. I could only see what my knife lit up."); card("SCRAPWORM", "", "#ffffff", true); } });
+  playClip("ep2_22", "Ninety-five summons in a hundred are junk. This is where it goes.");
+  later(4.5, () => { if (room && room.kind === "pit" && !room.lock) { playClip("ep2_23", "And something down here eats it. I could only see what my knife lit up."); card("SCRAPWORM", "", "#ffffff", true); } });
   later(11, () => { if (room && room.kind === "pit" && !room.lock) pitLock(); });
   save();
 }
 function pitLock() {
   room.lock = true; room.timer = 10; world.prisonGlow.visible = false; world.drainRing.material.opacity = 1; SFX.lockdown();
-  caption("TEN *SECONDS*", CSS.green);
-  toast("Above me, the purple went out. A man who makes purples never leaves. And the prison was locking down. Even the drain.");
+  playClip("ep2_26", "Above me, the purple went out. A man who makes purples never leaves. And the prison was locking down. Even the drain."); room.grace = Math.max(room.grace || 0, 7.4);
+  later(7.6, () => { if (room && room.kind === "pit" && room.lock) { playClip("ep2_27", "Ten seconds."); caption("TEN *SECONDS*", CSS.green); } });
 }
+function voteCard3() { // "Do I fight her or run? Comment A or B."
+  if (menuOpen || S.quest !== 4) return later(2, voteCard3);
+  playClip("ep3_23", "Do I fight her or run? Comment A or B.");
+  menuOpen = true; menuKind = "vote3";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do I fight her or run?</h2>
+    <div class="pausebtns"><button class="btn" data-vote3="a">A: Fight her. Risk it all. See what she drops.</button>
+    <button class="btn" data-vote3="b">B: Run. Keep my 24 sparks. Come back stronger.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said A.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E5.voteT); E5.voteT = setTimeout(() => castVote3("a"), 14000);
+}
+function castVote3(v) { clearTimeout(E5.voteT); if (menuKind === "vote3") closeMenu(); if (v === "b") toast("The comments said A: fight her.", 3); episode(4, "You voted A: fight her", CSS.purple, "#b68ee2"); }
+function voteCard2() { // "Go back for him or run? Comment A or B."
+  if (menuOpen) return;
+  playClip("ep2_28", "Go back for him or run? Comment A or B.");
+  menuOpen = true; menuKind = "vote2";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Go back for him or run?</h2>
+    <div class="pausebtns"><button class="btn" data-vote2="a">A: Go back for my dad. Into a prison.</button>
+    <button class="btn" data-vote2="b">B: Run. Like he said. Without him.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said B.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E5.voteT); E5.voteT = setTimeout(() => castVote2("b"), 14000);
+}
+function castVote2(v) { clearTimeout(E5.voteT); if (menuKind === "vote2") closeMenu(); if (v === "a") toast("The comments said B: run.", 3); if (room && room.kind === "pit") exitPit(); }
 function exitPit() {
   room = null; P.pos.set(DRAIN.x, 0, DRAIN.z); P.vy = 0; landSafely(); S.daylight = 0.1; setQuest(3); SFX.gush();
   camYaw = Math.atan2(MARSH.x - DRAIN.x, MARSH.z - DRAIN.z); snapCamera();
   episode(3, "You voted B: run", CSS.green);
-  later(2.8, () => caption("CAUSE OF DEATH: *THE PIT*", CSS.gold, 3.6));
-  toast('You told me to run. Upstairs, Sterling was still waiting to search me. "He jumped." "Nobody comes out of the pit." "Then write it down."', 7);
-  later(7.5, () => { toast("The drain let me out in the marsh. Hounds come here at night for the prison scraps. Tonight they found me. Nine of them. So I ran.", 7); card("HOUNDS", "Eat the prison's scraps", "#ffffff", true); });
+  later(0.4, () => playClip("ep3_01", "You told me to run. I had ten seconds. Upstairs, Sterling was still waiting to search me."));
+  later(9.8, () => playClip("ep3_02", '"He jumped." "Nobody comes out of the pit." "Then write it down."'));
+  later(13.6, () => { playClip("ep3_03", "Cause of death: the pit."); caption("CAUSE OF DEATH: *THE PIT*", CSS.gold, 3.2); paper(`<small>VISITORS' BOOK</small><i>NAME</i><em>Geoffrey</em><i>CAUSE OF DEATH</i><em>the pit</em><span class="red">DEAD</span>`, 4.6); });
+  later(16, () => { playClip("ep3_04", "The drain let me out in the marsh. Hounds come here at night for the prison's scraps. Tonight they found me. Nine of them. So I ran."); card("HOUNDS", "Eat the prison's scraps", "#ffffff", true); });
 }
 function enterSink(s) {
   const first = S.sinkDead.length === 0;
@@ -2324,8 +2355,8 @@ function enterSink(s) {
   const n = first ? 10 : 4;
   world.rentPacks.forEach((p, i) => { p.visible = i < n; const a = i / n * Math.PI * 2 + rand(-.2, .2), r = rand(3.5, 9.5); p.position.set(SINK.x + Math.cos(a) * r, 0.27, SINK.z + Math.sin(a) * r); });
   caption("A SINKHOLE DOESN'T CHEW. IT *SHUTS*.", CSS.green, 3.4); card(first ? "SINKHOLE" : "SINKHOLE", first ? "Swallowed 40 hunters" : "", "#ffffff", true);
-  toast(first ? "I thought it was a puddle. You get about one minute of air. Forty packs, and ten still had their rent inside. In here, nobody sees a summon."
-              : "Another one. About a minute of air, and a few packs with rent still inside.", 8);
+  if (first) { playClip("ep3_05", "I thought it was a puddle. A sinkhole doesn't chew. It shuts."); later(6.7, () => { if (room && room.kind === "sink") playClip("ep3_06", "You get about one minute of air. Forty packs, and ten still had their rent inside. Thirty sparks. In here, nobody sees a summon."); }); }
+  else toast("Another one. About a minute of air, and a few packs with rent still inside.", 8);
 }
 function roomSwing() {
   if (room.kind === "cage") return cageSwing();
@@ -2337,8 +2368,14 @@ function roomSwing() {
   if (room.kind === "sink") sinkSwing(); else motherSwing();
 }
 function sinkSwing() {
-  if (room.done) return; room.done = true;
-  if (S.reach < 40) { S.reach = 40; caption("MY REACH: *40 FEET*", CSS.green, 3.6); card("40 FEET", "My reach", CSS.blue); toast("No time to learn it. I swung. My knife left my hand. Forty feet. Then it came back."); }
+  if (room.done) return;
+  if (!has("Blue gauntlet") && S.reach < 40) { // without it the knife just hits the ribs: "WALL: 7 FEET THICK"
+    shakeT = .2; SFX.hit(P.pos); caption("WALL: *7 FEET THICK*", CSS.grey, 2.2); room.air = Math.max(1, room.air - 4);
+    if (!room.saidWall) { room.saidWall = true; toast(`Seven feet thick. I couldn't dig out. ${PRESS} ${KEY.summon}: the packs still had their rent in them.`, 5); }
+    return;
+  }
+  room.done = true;
+  if (S.reach < 40) { S.reach = 40; caption("MY REACH: *40 FEET*", CSS.green, 3.6); card("40 FEET", "My reach", CSS.blue); playClip("ep3_10", "Blue. No time to learn it. I swung. My knife left my hand. Forty feet. Then it came back."); }
   else caption("ONE SWING, ALL THE WAY *AROUND*", CSS.green);
   later(1.4, () => { if (room && room.kind === "sink") leaveSink(true); });
 }
@@ -2351,17 +2388,28 @@ function leaveSink(killed) {
     s.alive = false; scene.remove(s.m, s.ring); S.sinkDead.push(s.i); give("green", 1); SFX.burst(); SFX.spark("green");
     caption("A *GREEN* SPARK", CSS.green);
     if (first) {
-      toast("Then the sinkhole dropped one. Here's my theory. A spark is whatever the monster ate.", 6);
-      later(6.5, () => { toast("Hounds eat scraps, so grey. This thing ate forty hunters and everything they carried. Want better sparks? Hunt whatever's been eating better gear.", 8); card("MY THEORY", "A spark = what the monster ate"); });
-      if (S.quest === 3) later(32, motherRises);
+      later(0.9, () => playClip("ep3_11", "Sterling needed a thousand tries for one blue. This was my sixth."));
+      later(6.6, () => { if (enemies.some(o => o.story && o.kind === "hound" && o.alive)) { playClip("ep3_12", "The hounds were still there. Nine hounds. One swing."); caption("NINE HOUNDS. *ONE SWING.*", CSS.blue, 3); } });
+      if (S.quest === 3) later(75, motherRises); // (if he never goes back for the hounds)
     } else toast("Another green spark. Whatever's been eating better gear drops better sparks.");
     save();
   } else { P.hp = Math.min(P.hp, 2); P.hurtCD = 3; caption("BLACKED *OUT*", CSS.blue); toast("Out of air. I woke up on the edge of it."); }
 }
+function houndsDown() { // "Three sparks. My first three took four days."
+  if (S.saidHounds) return later(4, motherRises); S.saidHounds = true;
+  later(1.4, () => { playClip("ep3_13", "Three sparks. My first three took four days."); card("FIRST 3 SPARKS: 4 DAYS", "These 3: one swing", CSS.blue); });
+  later(4.9, () => playClip("ep3_14", "Then the sinkhole dropped one too. Green. I had never even seen a green spark."));
+  later(12.1, () => { playClip("ep3_15", "Here's my theory. A spark is whatever the monster ate. Hounds eat scraps. So, grey."); card("MY THEORY", "A spark = what the monster ate"); });
+  later(19.3, () => playClip("ep3_16", "This thing ate forty hunters, and everything they carried. Want better sparks? Hunt whatever's been eating better gear."));
+  later(27.6, () => { playClip("ep3_17", "I didn't go home. I had 24 sparks and a theory. So I went hunting."); card("24 SPARKS LEFT", "8 more summons"); });
+  later(33.4, motherRises);
+}
 function motherRises() {
   if (mother.risen || mother.coming || S.rescued || (S.quest !== 3 && S.quest !== 4)) return; // she only ever stands up once
   mother.coming = true;
-  toast('Back in town, a guard told my mom: "Pit got your boy. There\'s nothing to bury." She didn\'t see me. She saw a blue light far out on the marsh.', 8);
+  playClip("ep3_18", '"Pit got your boy. There\'s nothing to bury."', "A guard");
+  later(2.5, () => playClip("ep3_19", "She didn't see me. She saw a blue light, far out on the marsh."));
+  later(7, () => playClip("ep3_20", '"Then you can stop looking for him."', "Mom"));
   const rise = () => {
     if (room) return later(3, rise);
     mother.coming = false; mother.risen = true; setQuest(4);
@@ -2369,11 +2417,12 @@ function motherRises() {
     mother.pos.set(clamp(P.pos.x + dir.x * 50, -280, 280), -16, clamp(P.pos.z + dir.z * 50, -100, 280));
     mother.rise = 0; mother.active = true; mother.g.visible = true; mother.sinking = -1;
     camYaw = Math.atan2(mother.pos.x - P.pos.x, mother.pos.z - P.pos.z); camPitch = 0.12; SFX.rumble(); // turn to watch her come up
-    episode(4, "Part 1 of 2", CSS.purple, "#b68ee2");
-    later(2.8, () => { caption("THEN THE MARSH *STOOD UP*", CSS.blue, 3.6); card("THE MOTHER", "", "#ffffff", true); });
-    toast("The sinkhole I killed was a baby. This is the mother, and that light in her belly is blue. My knife reaches forty feet. Her mouth is wider.", 8);
+    playClip("ep3_21", "Then the marsh stood up."); caption("THEN THE MARSH *STOOD UP*", CSS.blue, 3.2);
+    later(2.6, () => { playClip("ep3_22", "The sinkhole I killed was a baby. This is the mother. And that light in her belly is blue. My knife reaches forty feet. Her mouth is wider."); card("THE MOTHER", "", "#ffffff", true); });
+    later(9.4, () => card("MY REACH: 40 FEET", "Her mouth: 60 feet", CSS.blue));
+    later(13.4, voteCard3);
   };
-  later(8.5, rise);
+  later(9.6, rise);
 }
 function enterMother() {
   mother.active = false; mother.g.visible = false;
@@ -2381,25 +2430,25 @@ function enterMother() {
   clearKnives(); P.pos.set(SINK.x, 0, SINK.z); P.vy = 0; snapCamera(); SFX.gulp();
   world.sinkGlow.visible = true; world.ribM.color.setHex(0x5f86b3); // inside the mother everything is lit blue
   caption("FROM THE MIDDLE, 40 FEET REACHES *ALL OF HER*", CSS.blue, 3.6);
-  toast(`Her mouth is sixty feet wide. But from the middle, forty feet reaches all of her. So I let her swallow me. One swing, all the way around (${KEY.spin}).`, 7);
+  playClip("ep4_01", "My knife reaches forty feet. Her mouth is sixty feet wide. But from the middle, forty feet reaches all of her. So I let her swallow me.");
 }
 function motherSwing() {
-  caption("THE CUT *CLOSED*", CSS.blue);
+  caption("THE CUT *CLOSED*", CSS.blue); if (!room.saidCut) { room.saidCut = true; playClip("ep4_03", "It killed the baby. On her, the cut closed."); }
   if (!room.squeezed) later(1.2, squeeze);
 }
 function squeeze() {
   if (!room || room.kind !== "mother" || room.squeezed) return;
   room.squeezed = true; room.air = Math.min(room.air, 10); room.max = 10; shakeT = .6; SFX.creak(null); SFX.heart(false);
-  caption("THEN SHE *SQUEEZED*", CSS.blue);
-  toast(`Ten seconds of air left. Enough for one summon. ${PRESS} ${KEY.summon}.`);
+  caption("THEN SHE *SQUEEZED*", CSS.blue); playClip("ep4_04", "Then she squeezed.");
+  later(2.1, () => { if (room && room.kind === "mother") playClip("ep4_05", "Ten seconds of air left. Enough for one summon."); });
 }
 function rescue() {
   room.rescued = true; S.rescued = true; flash(CSS.purple);
   dialog([
-    ["", "Well, this is it. I was nine when my dad showed me his purple. Nine when they took him. Nine years as the thief's kid. And my mom, whistling me home for dinner."],
-    ["Mom", "When you get three, come home first. I want to watch."],
-    ["", "I'm sorry, mom. That one wasn't a memory.", () => flash(CSS.purple)],
-    ["", "Is that purple? A needle. It flies where she whistles, and goes through anything in its way. One cut closes. A thousand don't.", () => { flash(CSS.purple); shakeT = .5; SFX.whistle(); }],
+    ["", "Well, this is it. I was nine when my dad showed me his purple. Nine when they took him. Nine years as the thief's kid. And my mom, whistling me home for dinner.", "ep4_08"],
+    ["Mom", "When you get three, come home first. I want to watch.", "ep4_09"],
+    ["", "I'm sorry, mom. That one wasn't a memory.", () => flash(CSS.purple), "ep4_10"],
+    ["", "Is that purple? A needle. It flies where she whistles, and goes through anything in its way. One cut closes. A thousand don't.", () => { flash(CSS.purple); shakeT = .5; SFX.whistle(); }, "ep4_11"],
   ], () => { leaveMother(); momScene(); });
 }
 function leaveMother() {
@@ -2415,27 +2464,28 @@ function momScene() {
   mom.shadow.position.set(mom.pos.x, mom.pos.y + .05, mom.pos.z);
   mom.g.rotation.y = Math.atan2(P.pos.x - mom.pos.x, P.pos.z - mom.pos.z);
   dialog([
-    ["Mom", "You still have so much to learn, and so much strength to gain, honey."],
-    ["Geoffrey", "How did you know I was here?"],
-    ["Mom", "Mom's intuition."],
-    ["", "A purple lights up everything. Forty lanterns came out of the prison gate.", startLanterns],
-    ["Mom", "Run. Go to the lighthouse and tell the old man that Jill sent you. He'll tell you everything you need to know when you get there."],
-    ["Mom", "You have the gift. They'll follow the light. So I'll be the light."],
-    ["", "She wrapped my arm in my dad's scarf and I went dark. She pressed the mother's spark into my hand. Blue.", () => { addItem("Dad's scarf"); give("blue", 1); picked("+1 BLUE", CSS.blue); }],
+    ["Mom", "You still have so much to learn, and so much strength to gain, honey.", "ep4_12"],
+    ["Geoffrey", "How did you know I was here?", "ep4_13"],
+    ["Mom", "Mom's intuition.", "ep4_14"],
+    ["", "A purple lights up everything. Forty lanterns came out of the prison gate.", startLanterns, "ep4_15"],
+    ["Mom", "Run. Go to the lighthouse and tell the old man that Jill sent you. He'll tell you everything you need to know when you get there.", "ep4_16"],
+    ["Mom", "You have the gift. They'll follow the light. So I'll be the light.", "ep4_17"],
+    ["", "She wrapped my arm in my dad's scarf and I went dark. She pressed the mother's spark into my hand. Blue.", () => { addItem("Dad's scarf"); give("blue", 1); picked("+1 BLUE", CSS.blue); }, "ep4_18"],
   ], () => {
     const dir = new V3(PRISON_DOOR.x - mom.pos.x, 0, PRISON_DOOR.z - mom.pos.z).normalize();
     scene2 = { t: 0, dir, out: false };
-    toast("Then she walked the other way, with the needle held high.");
-    later(4, () => toast("Forty guards walked right up to that needle. She never whistled."));
-    later(8, () => toast('"Whose purple is that?" "Mine. It killed what killed my son."'));
-    later(12, () => toast("No official saw her summon it. By law, that's stolen. Same as my dad."));
-    later(16, () => { world.needle.visible = world.needleMesh.visible = false; scene2.out = true; toast("From the reeds, it was forty lanterns around one purple light. Then the purple went out.", 5); });
-    later(21.5, () => {
+    playClip("ep4_19", "Then she walked the other way, with the needle held high.");
+    later(3.8, () => playClip("ep4_20", "Forty guards walked right up to that needle. She never whistled."));
+    later(8.8, () => playClip("ep4_21", '"Whose purple is that?" "Mine. It killed what killed my son."'));
+    later(13.8, () => { playClip("ep4_22", "No official saw her summon it. By law, that's stolen. Same as my dad."); caption("*STOLEN*", "#d24848", 2.2); });
+    later(19.2, () => { world.needle.visible = world.needleMesh.visible = false; scene2.out = true; playClip("ep4_23", "From the reeds, it was forty lanterns around one purple light. Then the purple went out."); });
+    later(26.6, () => { playClip("ep4_24", "That's both of them now."); card("DAD TAKEN", "Mom taken", "#d24848"); });
+    later(28.6, () => {
       mom.mode = "gone"; scene2 = null; for (const l of lanterns) l.b.visible = l.l.visible = false; world.forty.visible = world.fortyLamps.visible = false;
       setQuest(5); spawnRoad();
       episode(4, "Part 2 of 2", CSS.purple, "#b68ee2");
-      later(2.8, () => caption("GO TO THE *LIGHTHOUSE*", CSS.gold, 3.6));
-      toast("That's both of them now. She told me to go to the lighthouse. So I moved. I knew the way. We went every summer until I was nine.", 8);
+      later(3, () => playClip("ep4_44", '"Forty guards can\'t beat my mom." "Surrender your needle and we won\'t kill your husband." So she put her light out. Her needle went in the governor\'s box. And they locked her in with my dad.'));
+      later(17, () => { playClip("ep4_25", "She told me to go to the lighthouse. So I moved. I knew the way. We went every summer until I was nine. I thought it was a holiday."); caption("GO TO THE *LIGHTHOUSE*", CSS.gold, 3.6); });
     });
   });
 }
@@ -2506,6 +2556,9 @@ $("menu").addEventListener("click", e => {
   else if ("restartYes" in t.dataset) restartGame();
   else if (t.dataset.vote) castVote(t.dataset.vote);
   else if (t.dataset.vote5) castVote5(t.dataset.vote5);
+  else if (t.dataset.vote4) castVote4(t.dataset.vote4);
+  else if (t.dataset.vote2) castVote2(t.dataset.vote2);
+  else if (t.dataset.vote3) castVote3(t.dataset.vote3);
 });
 function doSummon() {
   if (slots.length !== 3) return;
@@ -2515,7 +2568,7 @@ function doSummon() {
   S.summons++;
   const sink = room && room.kind === "sink", inMother = room && room.kind === "mother";
   // the show's own rolls: the fork and the boots in the first sinkhole, the breastplate inside the mother, the rope on the road
-  if (sink && room.first) { room.rolls++; if (room.rolls === 1) rank = "grey"; else if (room.rolls === 2 && !has("Green boots")) rank = "green"; }
+  if (sink && room.first) { room.rolls++; if (room.rolls === 1) rank = "grey"; else if (room.rolls === 2 && !has("Green boots")) rank = "green"; else if (room.rolls >= 3 && !has("Blue gauntlet")) rank = "blue"; }
   if (inMother && !has("Green breastplate")) rank = "green";
   if (S.quest === 5 && !has("Green rope")) rank = "green";
   const witnessed = rank !== "grey" && witness("summon"); // a grey in front of the guards: nobody cares
@@ -2544,13 +2597,17 @@ function doSummon() {
   } else {
     let pool = Object.keys(GEAR).filter(n => GEAR[n].rank === rank && !has(n));
     if (sink && room.first && room.rolls === 2 && !has("Green boots")) pool = ["Green boots"];
+    if (sink && room.first && room.rolls >= 3 && rank === "blue" && !has("Blue gauntlet")) pool = ["Blue gauntlet"];
     if (inMother && !has("Green breastplate")) pool = ["Green breastplate"];
     if (S.quest === 5 && !has("Green rope") && rank === "green") pool = ["Green rope"];
     if (!pool.length) { const back = rank === "gold" ? "purple" : rank; name = "One you already have"; what = `It crumbled back into a ${back} spark.`; give(back, 1); }
     else { name = pick(pool); what = GEAR[name].what; addItem(name); }
   }
-  if (name === "Green rope" && S.quest === 5) what = "The kind that doesn't let go. Green is one in twenty. I keep getting them.";
+  if (name === "Green rope" && S.quest === 5) { what = "The kind that doesn't let go. Green is one in twenty. I keep getting them."; later(0.4, () => playClip("ep4_32", "Three greys. Green. A rope. The kind that doesn't let go. Green is one in twenty. I keep getting them.")); }
   if (inMother) room.summoned = true;
+  if (inMother && name === "Green breastplate") later(0.4, () => playClip("ep4_07", "Green. A breastplate. Hunters saved ten years for one. It kept my ribs in. It did nothing to her."));
+  if (sink && room.first && room.rolls === 1) later(0.4, () => playClip("ep3_07", "Grey. A fork. Worth nothing. So I stabbed the roof with it. It gasped. Twenty more seconds."));
+  if (sink && room.first && room.rolls === 2 && name === "Green boots") later(0.4, () => playClip("ep3_08", "Second try. Green. Boots. The fast kind."));
   reveal(rank, name, witnessed && rank !== "grey" ? what + " The guards saw it." : what);
   save();
 }
@@ -2642,6 +2699,9 @@ addEventListener("keydown", e => {
   if (menuOpen) {
     if (e.repeat) return;
     if (menuKind === "vote") { if (k === "a" || k === "1") castVote("a"); else if (k === "b" || k === "2" || k === "enter") castVote("b"); return; }
+    if (menuKind === "vote3") { if (k === "a" || k === "1" || k === "enter") castVote3("a"); else if (k === "b" || k === "2") castVote3("b"); return; }
+    if (menuKind === "vote2") { if (k === "a" || k === "1") castVote2("a"); else if (k === "b" || k === "2" || k === "enter") castVote2("b"); return; }
+    if (menuKind === "vote4") { if (k === "a" || k === "1" || k === "enter") castVote4("a"); else if (k === "b" || k === "2") castVote4("b"); return; }
     if (menuKind === "vote5") { if (k === "a" || k === "1" || k === "enter") castVote5("a"); else if (k === "b" || k === "2") castVote5("b"); return; }
     if (menuKind === "pause") { if (k === "escape" || k === "p") closeMenu(); else if (k === "enter" || k === " ") { const b = document.activeElement && document.activeElement.closest && document.activeElement.closest("#menu button") || $("menu").querySelector("button"); if (b) b.click(); } return; }
     if ($("menu").querySelector(".reveal")) { const cont = $("menu").querySelector(".reveal [data-close]"); if (cont && ["enter", " ", "e", "escape", "b"].includes(k)) cont.click(); return; }
@@ -2817,6 +2877,7 @@ function updatePlayer(dt, t) {
   heldKnife.visible = !hidden && !P.knives.length && !PRO.on && S.knife !== "none"; // the kid has no knife yet, nor does Geoffrey before his summon
   heldGlow.visible = !wrapped && heldKnife.visible && S.knife !== "half";
   G.scarf.visible = has("Dad's scarf") && wrapped;
+  G.gauntR.visible = has("Blue gauntlet") && !G.scarf.visible; // (Mom wrapped it in Dad's scarf so it wouldn't glow)
   world.ropeHang.visible = has("Green rope");
   const dark = room ? 1 : 1 - S.daylight;
   knifeLight.intensity = (heldGlow.visible || P.knives.length) ? (room ? 1.9 : 1.25) * dark : 0; // a green tint on the dark, not a floodlight
@@ -2993,7 +3054,7 @@ function updateRoom(dt, t) {
     world.eater[0].rotation.y = -t * 0.35; // the Scrapworm's mouth leads the way round
     if (!room.bucket && distXZ(P.pos, BUCKET) < 1.7) {
       room.bucket = true; world.bucket.visible = false; world.wormBucket.visible = true; S.junk++; picked("+1 GREY BUCKET", CSS.grey); SFX.spark("grey");
-      toast("So I grabbed a grey bucket. Worth nothing. It fit.");
+      playClip("ep2_24", "So I grabbed a grey bucket. Worth nothing."); card("GREY", "A bucket", CSS.grey); later(3.1, () => { if (room && room.kind === "pit") { playClip("ep2_25", "It fit."); caption("IT *FIT*", CSS.grey, 1.6); } });
       later(2.2, () => { if (room && room.kind === "pit" && !room.lock) pitLock(); });
     }
     world.gate.position.y = room.lock ? 2.9 + 2.3 * clamp(room.timer / 10, 0, 1) : 5.2; // the spiked gate drops as the seconds run out
@@ -3001,7 +3062,7 @@ function updateRoom(dt, t) {
       if (room.grace > 0) { room.grace -= dt; return; }
       room.timer -= dt;
       const sec = Math.ceil(room.timer); if (sec !== room.lastTick && sec > 0) { room.lastTick = sec; SFX.tick(sec <= 3); } // the countdown ticks
-      if (distXZ(P.pos, PIT_DRAIN) < 2.4) return exitPit();
+      if (distXZ(P.pos, PIT_DRAIN) < 2.4) { room.lock = false; return voteCard2(); }
       if (room.timer <= 0) {
         SFX.cell(); caption("THE DRAIN *SHUT*", CSS.blue); toast("Too slow. Try again: run for the light.");
         P.pos.set(PIT_START.x, 0, PIT_START.z); camYaw = Math.PI; snapCamera(); room.timer = 10; room.grace = 1.5;
@@ -3013,7 +3074,7 @@ function updateRoom(dt, t) {
       if (!room.saidPack) { room.saidPack = true; toast("A dead hunter's pack. Three sparks of rent still inside."); }
     }
     room.air -= dt; heartbeat(dt);
-    if (room.air <= 8 && !room.said8 && !room.done) { room.said8 = true; toast(`Eight seconds of air. One more try. No time to learn it. Swing! (${KEY.spin})`); }
+    if (room.air <= 8 && !room.said8 && !room.done) { room.said8 = true; playClip("ep3_09", "Eight seconds of air. One more try."); }
     if (room.air <= 0 && !room.done) leaveSink(false);
   } else if (room.kind === "mother") {
     room.air -= dt; heartbeat(dt);
@@ -3070,11 +3131,11 @@ function updatePeople(dt, t) {
 function triggers() {
   if (room) return;
   if (S.quest === 0 && S.sundown <= 0 && !S.saidSundown) { S.saidSundown = true; toast("Sundown. The rent is due."); }
-  if (S.quest === 5 && !S.saidRoad && P.pos.z < -64) { S.saidRoad = true; card("6 OF THEM", "on a road nobody uses", "#ff6b6b"); toast("Things live on a road nobody uses. Six of them, and a bridge with no middle." + (has("Dad's scarf") ? " Nobody's watching out here. So the scarf came off." : ""), 8); }
+  if (S.quest === 5 && !S.saidRoad && P.pos.z < -64) { S.saidRoad = true; card("6 OF THEM", "on a road nobody uses", "#ff6b6b"); playClip("ep4_26", "Things live on a road nobody uses. Six of them, and a bridge with no middle."); if (has("Dad's scarf")) later(6.3, () => playClip("ep4_27", "Nobody's watching out here. So the scarf came off.")); }
   if (S.quest === 5 && !S.saidBridge && onDeck(P.pos.x, P.pos.z) && P.pos.z > RIVER_Z) {
     S.saidBridge = true; caption("A BRIDGE WITH *NO MIDDLE*", CSS.gold);
-    toast(has("Green rope") ? `Then they walked me onto the bridge. The pack had done this before. Good thing I have a rope: ${PRESS} ${KEY.talk} at the edge.`
-      : `Then they walked me onto the bridge. The pack had done this before. I need something that doesn't let go. ${PRESS} ${KEY.summon} to summon.`, 8);
+    playClip("ep4_31", "Then they walked me onto the bridge. The pack had done this before.");
+    later(6.6, () => toast(has("Green rope") ? `Good thing I have a rope: ${PRESS} ${KEY.talk} at the edge.` : `I need something that doesn't let go. ${PRESS} ${KEY.summon} to summon.`, 5));
   }
   if (!S.saidScarf && has("Dad's scarf") && S.quest >= 5 && inTown(P.pos)) { S.saidScarf = true; toast("In town, the scarf hides my knife. Guards won't notice it."); }
 }
@@ -3176,6 +3237,10 @@ function hud(dt) {
   } else $("compass").hidden = true;
   const boss = !room && enemies.find(e => e.kind === "deadwood" && e.alive && e.awake && distXZ(e.pos, P.pos) < 32);
   $("knifeBar").hidden = !(S.knife === "half" && (S.ep1 === "boss" || S.ep1 === "pinned" || boss)); $("durBar").style.width = `${S.dur / 6 * 100}%`; $("durNum").textContent = S.dur <= 4 ? `DURABILITY ${S.dur}` : "";
+  { let tn = ""; // the show's little clocks across the top
+    if (room && room.kind === "visit") { const left = room.visitEnd ? 0 : Math.max(0, 597 - room.t * 10.5); tn = `VISIT ENDS ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`;
+      if (room.queueAt !== undefined) { const q = room.t - room.queueAt; tn = q < 1.6 ? tn : `AHEAD OF ME ${q < 3.6 ? 3 : q < 5 ? 2 : 1}`; } }
+    if ($("topNote").textContent !== tn) $("topNote").textContent = tn; $("topNote").hidden = !tn; }
   { const hv = !!(room && room.kind === "cage" && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
     $("heads").hidden = !hv;
     if (hv && key !== E5.hudKey) { E5.hudKey = key; $("headTop").hidden = !E5.hud;
@@ -3212,6 +3277,7 @@ function startGame(saved, ep1) {
   SFX.init(); lastAmb = lastMood = ""; $("mute").hidden = $("pause").hidden = false; drawMute(); // sound can only start from a tap or click
   if (saved) {
     S = Object.assign(fresh(), saved.S); S.wanted = false; S.hid = false;
+    if (S.reach >= 40 && !S.items.includes("Blue gauntlet")) S.items.push("Blue gauntlet"); // (games saved before the gauntlet was in)
     if (S.ep1 === "boss" || S.ep1 === "pinned") { S.ep1 = "hunt"; S.knife = "half"; S.dur = 6; } // the deadwood comes back when he's out with his three
     if (S.ep1 === "fight") E1.again = true; // (and if the knife was already whole, it's still out there)
     P.pos.set(saved.pos[0], 0, saved.pos[1]);
@@ -3507,6 +3573,7 @@ const sterlingSword = (() => { // his blue from graduation: a big sword, held po
   const guard = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.07, 0.09), pale); guard.position.y = -0.17;
   const gl = glow(HEX.blue, 2); gl.position.y = -1; g.add(blade, edge, guard, gl); g.visible = false; sterling.g.userData.handR.add(g); return g;
 })();
+function paper(html, secs) { const r = $("paper"), k = (paper.n = (paper.n || 0) + 1); r.innerHTML = html; r.classList.add("on"); later(secs, () => { if (paper.n === k) r.classList.remove("on"); }); }
 function showReport(secs) { const r = $("report"), k = (showReport.n = (showReport.n || 0) + 1); r.classList.add("on"); later(secs, () => { if (showReport.n === k) r.classList.remove("on"); }); }
 function startEp2Open() {
   Object.assign(E2, { on: true, t: 0, fired: new Set(), hidden: false, out: false, outT: 0, count: 0 });
@@ -3919,6 +3986,22 @@ function leaveCage() { // up the ladder, out by the lighthouse
   if (DRAGON) showDragon(false); E5.hang = E5.climb = null; E5.hud = false; E5.notes = [];
   room = null; P.pos.set(LIGHTHOUSE.x + 6, 0, LIGHTHOUSE.z + 8); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); SFX.mood("calm");
   setQuest(8); endCard();
+}
+const HOLE_LINES = [["", "I climbed down slowly.", "ep4_39"], ["", "A purple is one in a hundred thousand. I was looking at ten.", () => { flash(CSS.purple, .5); caption("*10* PURPLES", CSS.purple, 2.4); }, "ep4_40"],
+  ["", "Nobody alive has ever seen a gold.", () => { flash("rgba(255, 214, 96, .8)", .7); caption("*GOLD*", CSS.gold, 2.4); }, "ep4_41"],
+  ["", "Ten purples and a gold. And my parents are still in a cell.", () => card("10 PURPLES", "1 gold", CSS.purple), "ep4_42"]];
+function voteCard4() { // what would you do? A or B
+  playClip("ep4_43", "Do I trust him or run? Comment A or B.");
+  menuOpen = true; menuKind = "vote4";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do I trust him or run?</h2>
+    <div class="pausebtns"><button class="btn" data-vote4="a">A: Trust him. Stay and learn. Why did he hide a gold?</button>
+    <button class="btn" data-vote4="b">B: Run. Up the ladder. He's standing on it.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said A.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E5.voteT); E5.voteT = setTimeout(() => castVote4("a"), 14000);
+}
+function castVote4(v) {
+  clearTimeout(E5.voteT); if (menuKind === "vote4") closeMenu();
+  if (v === "b") toast("The comments said A: trust him.", 3);
+  later(0.6, startEp5);
 }
 function cageHint() {
   if (E5.stage === "wake" || E5.stage === "enter") return "Ten purples and one gold, outside the bars, looking in. Nobody says a word.";
