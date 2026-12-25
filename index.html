@@ -150,6 +150,7 @@
                 paint-order: stroke fill; -webkit-text-stroke: 7px #15172a; text-wrap: balance; transition: opacity .35s; }
   .intro .say b { color: #fff; } .intro .say i { font-style: normal; color: var(--c, #fff); }
   .intro .skip { position: absolute; right: 16px; bottom: calc(16px + var(--bottom)); }
+  #proSkip { position: absolute; right: 16px; top: calc(14px + var(--top)); z-index: 5; }
   .intro .tap { position: absolute; left: 0; right: 0; bottom: calc(28px + var(--bottom)); font: 600 12px/1 var(--display); letter-spacing: 3px; text-transform: uppercase; color: #a993c9; }
   .controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 13px; color: var(--muted); margin: 0; }
   .controls dt { font: 600 12px/1.5 var(--display); letter-spacing: 1px; color: var(--ink); text-transform: uppercase; white-space: nowrap; }
@@ -240,6 +241,7 @@
   <div class="overlay" id="menu" hidden></div>
   <div class="intro" id="intro" hidden><div><div class="who" id="introWho"></div><div class="say" id="introSay"></div></div>
     <div class="tap"></div><button class="btn alt skip" id="introSkip">Skip</button></div>
+  <button class="btn alt" id="proSkip" hidden>Skip</button>
   <div class="overlay" id="screen"><div class="box title" id="boot"><p>Loading the world...</p></div></div>
 </div>
 
@@ -348,7 +350,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 700);
 // the show's world: misty neutral greys by day, a deep blue-grey at night, one glowing colour at a time
 const FOG = { day: new THREE.Color(0xc2c4c7), night: new THREE.Color(0x34415f), pit: new THREE.Color(0x17181b),
-  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d) };
+  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40) };
 scene.fog = new THREE.Fog(FOG.day.clone(), 16, 160);
 scene.background = scene.fog.color;
 const hemi = new THREE.HemisphereLight(0xf2f4f6, 0x55585e, 0.95); scene.add(hemi);
@@ -645,7 +647,7 @@ function figure(o = {}) {
   rod(foreL, 0.053, 0.45, 0.05, -0.225, limbLine); rod(foreR, 0.053, 0.45, 0.05, -0.225, limbLine);
   const handL = joint(foreL, 0, -0.45), handR = joint(foreR, 0, -0.45);
   armL.rotation.z = -0.08; armR.rotation.z = 0.08; foreL.rotation.x = foreR.rotation.x = -0.18;
-  let tail = null;
+  let tail = null, scarfG = null;
   if (o.spikes) { // Geoffrey's crown of spikes: tall in the middle, smaller toward the sides
     for (const [phi, h, r] of [[0.05, 0.78, 0.1], [-0.36, 0.56, 0.09], [0.42, 0.6, 0.09], [-0.7, 0.3, 0.07], [0.74, 0.28, 0.07]]) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), mat), sx = Math.sin(phi), cy = Math.cos(phi);
@@ -653,11 +655,11 @@ function figure(o = {}) {
     }
   }
   if (o.scarf) { // Dad's scarf: a grey wrap at the neck, a short end in front, and a wide end down his back that streams out when he runs
-    const sm = lam(0xb9bec4);
+    const sm = lam(0xb9bec4); scarfG = new THREE.Group(); body.add(scarfG);
     const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.06, 6, 14), sm); wrap.rotation.x = Math.PI / 2; wrap.position.y = 2.36;
     const end = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.04), sm); end.position.set(-0.07, 2.14, 0.13); end.rotation.z = 0.1;
-    body.add(wrap, end); if (accLine) { rim(wrap, 1.12); rim(end, 1.18); }
-    tail = []; let at = joint(body, 0, 2.37, -0.15); // three links, each hanging from the one above
+    scarfG.add(wrap, end); if (accLine) { rim(wrap, 1.12); rim(end, 1.18); }
+    tail = []; let at = joint(scarfG, 0, 2.37, -0.15); // three links, each hanging from the one above
     for (let i = 0; i < 3; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.25 - i * 0.025, 0.31, 0.03), sm); m.position.y = -0.155; at.add(m); if (accLine) rim(m, 1.12); tail.push(at);
       if (i < 2) at = joint(at, 0, -0.31);
@@ -701,7 +703,7 @@ function figure(o = {}) {
     if (line) { rim(bell, 1.05); rim(spike, 1.14); }
   }
   if (o.tophat) { const hm = lam(0x1a1b1e); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 14), hm); b.position.y = 2.74; const t = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.62, 14), hm); t.position.y = 3.07; hi.add(b, t); if (accLine) { rim(b, 1.06); rim(t, 1.06); } }
-  g.userData = { legL, legR, shinL, shinR, footL, footR, armL, armR, foreL, foreR, handL, handR, torso, head, mat, body, headInner: hi, tail,
+  g.userData = { legL, legR, shinL, shinR, footL, footR, armL, armR, foreL, foreR, handL, handR, torso, head, mat, body, headInner: hi, tail, scarfG,
     hold: Object.assign({ L: "free", R: "free" }, o.hold), items: {} };
   if (o.scale) g.scale.setScalar(o.scale);
   return g;
@@ -1058,6 +1060,18 @@ const RENT_SIGN = canvasTex(128, 160, (x, w, h) => {
   x.fillStyle = "#1d1f23"; x.textAlign = "center"; x.font = "bold 44px Impact, 'Arial Black', sans-serif"; x.fillText("RENT", w / 2, 62);
   x.font = "bold 22px Arial, sans-serif"; x.fillText("3 SPARKS", w / 2, 98); x.font = "13px Arial, sans-serif"; x.fillText("DUE AT SUNDOWN", w / 2, 128);
 });
+function makeWagon() { // the cage on wheels they took Dad away in (episode 1)
+  const g = new THREE.Group(), wood = lam(0x4a4540), iron = lam(0x2a2c30);
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.25, 4.2), wood); bed.position.y = 1.1;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.15, 4.2), wood); top.position.y = 3.6; g.add(bed, top);
+  const bars = [];
+  for (const sx of [-1.25, 1.25]) for (let k = 0; k <= 6; k++) bars.push([new THREE.CylinderGeometry(0.04, 0.04, 2.4, 5), new V3(sx, 2.35, -2 + k * 0.667)]);
+  for (const sz of [-2.05, 2.05]) for (let k = 1; k < 4; k++) bars.push([new THREE.CylinderGeometry(0.04, 0.04, 2.4, 5), new V3(-1.25 + k * 0.625, 2.35, sz)]);
+  g.add(new THREE.Mesh(merged(bars, false), iron));
+  g.wheels = [];
+  for (const sx of [-1.45, 1.45]) for (const sz of [-1.4, 1.4]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 14), iron); wh.rotation.z = Math.PI / 2; wh.position.set(sx, 0.62, sz); g.add(wh); g.wheels.push(wh); }
+  scene.add(g); return g;
+}
 const houses = []; // every front door in town (you can go in)
 function house(x, z, rot, w = 8, d = 7, sign) {
   const g = new THREE.Group(), h = 5;
@@ -1098,17 +1112,7 @@ function house(x, z, rot, w = 8, d = 7, sign) {
     g.add(body, roof, win); g.position.set(x, heightAt(x, z), z); g.rotation.y = Math.atan2(-x, -z); scene.add(g);
     addCollider({ x, z, hw: 3.9, hd: 3.9 });
   });
-  { // the cage on wheels they took Dad away in (episode 1)
-    const g = new THREE.Group(), wood = lam(0x4a4540), iron = lam(0x2a2c30), x = 30, z = -48;
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.25, 4.2), wood); bed.position.y = 1.1;
-    const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.15, 4.2), wood); top.position.y = 3.6; g.add(bed, top);
-    const bars = [];
-    for (const sx of [-1.25, 1.25]) for (let k = 0; k <= 6; k++) bars.push([new THREE.CylinderGeometry(0.04, 0.04, 2.4, 5), new V3(sx, 2.35, -2 + k * 0.667)]);
-    for (const sz of [-2.05, 2.05]) for (let k = 1; k < 4; k++) bars.push([new THREE.CylinderGeometry(0.04, 0.04, 2.4, 5), new V3(-1.25 + k * 0.625, 2.35, sz)]);
-    g.add(new THREE.Mesh(merged(bars, false), iron));
-    for (const sx of [-1.45, 1.45]) for (const sz of [-1.4, 1.4]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 14), iron); wh.rotation.z = Math.PI / 2; wh.position.set(sx, 0.62, sz); g.add(wh); }
-    g.position.set(x, heightAt(x, z), z); g.rotation.y = 0.4; scene.add(g); addCollider({ x, z, r: 2.6 });
-  }
+  { const w = makeWagon(); w.position.set(30, heightAt(30, -48), -48); w.rotation.y = 0.4; addCollider({ x: 30, z: -48, r: 2.6 }); } // the cage on wheels (episode 1)
   // the prison: one huge dark block of panels, no windows, one door
   const PANEL = canvasTex(64, 64, (x, w, h) => { x.fillStyle = "#43464c"; x.fillRect(0, 0, w, h); x.fillStyle = "#35383d"; for (let y = 0; y < h; y += 16) x.fillRect(0, y, w, 3); }, 2, 6);
   const block = new THREE.Mesh(new THREE.BoxGeometry(PRISON.hw * 2, PRISON.h, PRISON.hd * 2), new THREE.MeshLambertMaterial({ map: PANEL }));
@@ -1586,7 +1590,7 @@ function sayAt(pos, line, idx, pitch) {
 }
 function updateBarks(dt) {
   if (bark) { bark.t -= dt; if (bark.t <= 0) { bark = null; $("bark").hidden = true; } }
-  barkT -= dt; if (barkT > 0 || dq || room) return;
+  barkT -= dt; if (barkT > 0 || dq || room || PRO.on) return;
   let best = null, bd = 4.8;
   const look = (o, pos, kind, i) => { const d = distXZ(pos, P.pos); if (d < bd && clock - (o.barkAt ?? -99) > 30) { bd = d; best = { o, pos, kind, i }; } };
   townsfolk.forEach((w, i) => { if (!w.away && !w.event) look(w, w.pos, "folk", i); });
@@ -1622,7 +1626,7 @@ function startEvent(force) {
 function endEvent() { if (ev) ev.who.event = false; world.eventBeam.visible = false; ev = null; evT = rand(45, 90); EVENT_GUARDS.forEach(e => { e.g.visible = e.shadow.visible = false; }); }
 function updateEvent(dt, t) {
   evT -= dt;
-  if (!ev) { if (evT <= 0) { if (room || dq || !inTown(P.pos) || !startEvent()) evT = 6; } return; }
+  if (!ev) { if (evT <= 0) { if (room || dq || PRO.on || !inTown(P.pos) || !startEvent()) evT = 6; } return; }
   ev.t += dt; const w = ev.who, u = w.g.userData;
   if (ev.phase === "summon") {
     u.armL.rotation.x = u.armR.rotation.x = -2.7; u.foreL.rotation.x = u.foreR.rotation.x = -0.1; // arms up, like the prisoners' summons in episode 2
@@ -2003,7 +2007,7 @@ function talkHole() {
 // ---------------- the knife ----------------
 const flyG = new THREE.CylinderGeometry(0.02, 0.12, 1.5, 4); flyG.rotateX(Math.PI / 2); // the crystal, point first
 function attack() {
-  if (busy() || P.roping || P.cd > 0) return;
+  if (busy() || P.roping || P.cd > 0 || PRO.on) return;
   if (room) return roomSwing();
   if (S.reach < 40) return slash();
   throwKnife();
@@ -2060,7 +2064,7 @@ function updateKnives(dt) {
   }
 }
 function spin() {
-  if (busy() || P.roping || P.spinCD > 0) return;
+  if (busy() || P.roping || P.spinCD > 0 || PRO.on) return;
   if (room) return roomSwing();
   P.spinCD = S.reach >= 40 ? 6 : 2.2; P.spinAnim = 0.45; SFX.spin(S.reach >= 40);
   ringFx(P.pos, S.reach, HEX.green);
@@ -2409,7 +2413,7 @@ function oddsFor(sl) {
 }
 function rollRank(sl) { const w = oddsFor(sl); let x = Math.random() * w.reduce((a, v) => a + v, 0); for (let i = 0; i < 5; i++) { x -= w[i]; if (x <= 0) return LADDER_ORDER[i]; } return "grey"; }
 function openSummon() {
-  if (busy() || P.roping) return;
+  if (busy() || P.roping || PRO.on) return;
   if (room && (room.kind === "visit" || room.kind === "pit")) return;
   if (room && room.kind === "mother" && room.summoned) return toast("No time for another one.");
   if (total() < 3) return toast("Three sparks make one summon. Hunt for more sparks.");
@@ -2552,7 +2556,7 @@ function hurt(n) {
 // ---------------- input ----------------
 const keys = new Set(), joy = { x: 0, y: 0 };
 let near = null;
-function interact() { if (dq) return; if (near && !busy() && !P.roping) near.talk(); } // one conversation at a time
+function interact() { if (dq || PRO.on) return; if (near && !busy() && !P.roping) near.talk(); } // one conversation at a time
 function keyOf(e) { if (e.code && /^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase(); if (e.code === "Space") return " "; return (e.key || "").toLowerCase(); }
 addEventListener("keydown", e => {
   const k = keyOf(e);
@@ -2724,7 +2728,7 @@ function updatePlayer(dt, t) {
   pShadow.position.set(P.pos.x, groundAt(P.pos.x, P.pos.z) + 0.05, P.pos.z);
   const wrapped = (!room && inTown(P.pos)) || (room && room.kind === "house"), hidden = room && room.kind === "visit"; // wrapped like a stick in town and indoors
   heldKnife.material = knifeGuard.material = wrapped ? knifeWrapped : knifeLit;
-  heldKnife.visible = !hidden && !P.knives.length;
+  heldKnife.visible = !hidden && !P.knives.length && !PRO.on; // the kid has no knife yet
   heldGlow.visible = !wrapped && heldKnife.visible;
   G.scarf.visible = has("Dad's scarf") && wrapped;
   world.ropeHang.visible = has("Green rope");
@@ -2894,6 +2898,7 @@ function updateRoom(dt, t) {
   if (!room) return;
   room.t += dt;
   if (room.kind === "house") { // walk back out through the door
+    if (room.prologue) return; // (not while they're taking Dad)
     if (room.t > 0.8 && P.pos.z - HOUSE.z > HOUSE.hd - 0.7 && Math.abs(P.pos.x - HOUSE.x + 1.5) < 0.95) leaveHouse();
     return;
   }
@@ -2991,9 +2996,9 @@ function tick(dt, t) {
   P.cd -= dt; P.spinCD -= dt; P.hurtCD -= dt; P.cloakCD -= dt; P.goldCD = (P.goldCD || 0) - dt; P.calm += dt; P.swing -= dt; P.spinAnim -= dt; P.safeT -= dt;
   if (P.cloak > 0) { P.cloak -= dt; if (P.cloak <= 0) { player.userData.mat.opacity = 1; player.userData.mat.transparent = false; } }
   if (P.calm > 5 && P.hp < P.max) P.hp = Math.min(P.max, P.hp + dt * .25);
-  if (S.quest === 0) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
+  if (S.quest === 0 && !PRO.on) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
   updateTimers(dt); updateKnives(dt); updateEnemies(dt, t); updateGuards(dt, t); updateWatchers(dt, t); updateMother(dt);
-  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updateSleep(); triggers();
+  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateSleep(); triggers();
   if (!room && S.daylight < .4 && !inTown(P.pos) && Math.random() < dt * 0.6) SFX.chirp(); // crickets at night
   if (room && room.kind !== "visit" && room.kind !== "house" && Math.random() < dt * 0.5) SFX.drip();
   if (!room && !P.roping && P.cloak <= 0 && P.safeT <= 0 && !scene2 && S.quest >= 3) for (const s of sinkholes) if (s.alive && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.3) { enterSink(s); break; }
@@ -3013,7 +3018,7 @@ function camBlock(target, want) {
   return want;
 }
 function updateCamera(dt) {
-  const target = P.pos.clone(); target.y += 2.3;
+  const target = P.pos.clone(); target.y += 2.3 * player.scale.y; // (lower for the kid)
   const dist = room ? Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7) : camDist;
   const off = new V3(-Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(dist);
   const want = target.clone().add(off);
@@ -3029,7 +3034,7 @@ const RIM_WHITE = new THREE.Color(1, 1, 1);
 function applyLight() { applySceneLight(); RIM.color.copy(scene.fog.color).lerp(RIM_WHITE, room ? 0.24 : 0.3); }
 function applySceneLight() {
   if (room) {
-    scene.fog.color.copy(FOG[room.kind]); scene.fog.near = 4; scene.fog.far = room.kind === "visit" ? 26 : 40;
+    scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind]); scene.fog.near = 4; scene.fog.far = room.kind === "visit" ? 26 : 40;
     hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : .45; sun.intensity = .08;
   } else {
     const d = S.daylight;
@@ -3093,8 +3098,8 @@ function hud(dt) {
   $("count").hidden = !count;
   if (count) { $("countnum").textContent = Math.max(0, Math.ceil(room.timer)); $("count").classList.toggle("low", room.timer <= 3); }
   const verb = near ? (near.verb || "Talk") : "";
-  $("prompt").hidden = !near || TOUCH || busy(); if (near) $("prompt").textContent = `E · ${verb === "Talk" ? "Talk to " + near.name : verb + ": " + near.name}`;
-  $("tbTalk").hidden = !near || busy(); if (near) $("tbTalk").textContent = verb;
+  $("prompt").hidden = !near || TOUCH || busy() || PRO.on; if (near) $("prompt").textContent = `E · ${verb === "Talk" ? "Talk to " + near.name : verb + ": " + near.name}`;
+  $("tbTalk").hidden = !near || busy() || PRO.on; if (near) $("tbTalk").textContent = verb;
   $("tbJunk").hidden = S.junk <= 0; $("tbJunk").textContent = `Junk ${S.junk}`;
   $("tbCloak").hidden = !has("Purple cloak"); $("tbGold").hidden = !has("The gold");
   $("tbSpin").textContent = P.spinCD > 0 ? `Spin ${Math.ceil(P.spinCD)}` : "Spin";
@@ -3154,18 +3159,19 @@ function sayHTML(t) {
     .replace(/\^(.+?)\^/g, (m, w) => `<i style="--c:${/grey/i.test(w) ? CSS.grey : CSS.purple}">${w}</i>`)
     .replace(/~(.+?)~/g, `<i style="--c:${CSS.green}">$1</i>`).replace(/`(.+?)`/g, `<i style="--c:${CSS.blue}">$1</i>`).replace(/\|(.+?)\|/g, `<i style="--c:${CSS.gold}">$1</i>`);
 }
-function coldOpen(done) {
+function coldOpen(done, items) {
+  items = (items || COLD_OPEN.map((c, k) => ({ i: k }))).map(it => it.i !== undefined ? { who: COLD_OPEN[it.i][0], line: COLD_OPEN[it.i][1], clip: it.i + 1 } : it);
   let i = 0, timer = 0, audio = null; const box = $("intro"); box.hidden = false;
   const stopClip = () => { clearTimeout(timer); if (audio) { audio.onended = audio.onerror = audio.onloadedmetadata = null; try { audio.pause(); } catch (e) {} audio = null; } };
   const show = () => {
     stopClip();
-    const [who, line] = COLD_OPEN[i], est = (1.6 + line.length / 13) * 1000, me = i;
+    const { who, line, clip, secs } = items[i], est = (secs || 1.6 + line.length / 13) * 1000, me = i;
     const go = ms => { clearTimeout(timer); timer = setTimeout(() => { if (i === me) next(); }, ms); }; // one timer at a time: never skips a line
     $("introWho").textContent = who; $("introSay").innerHTML = sayHTML(line); if (i === 0 || i === 2) SFX.boom();
     const fallback = () => { if (i !== me) return; audio = null; VOICE.say(line, who); go(est); };
-    if (SFX.muted()) { go(est); return; }
+    if (SFX.muted() || !clip) { go(est); return; }
     try {
-      audio = new Audio(`vo/ep1_${String(i + 1).padStart(2, "0")}.mp3`);
+      audio = new Audio(`vo/ep1_${String(clip).padStart(2, "0")}.mp3`);
       audio.onended = () => go(450);
       audio.onloadedmetadata = () => { if (audio && isFinite(audio.duration) && audio.duration > 0) go(audio.duration * 1000 + 700); }; // in case "ended" never comes
       audio.onerror = fallback;
@@ -3174,12 +3180,118 @@ function coldOpen(done) {
     } catch (e) { fallback(); }
   };
   const finish = () => { stopClip(); VOICE.stop(); box.hidden = true; box.onclick = null; document.removeEventListener("keydown", key, true); done(); };
-  const next = () => { i++; if (i >= COLD_OPEN.length) finish(); else show(); };
+  const next = () => { i++; if (i >= items.length) finish(); else show(); };
   const key = e => { if (box.hidden) return; e.preventDefault(); e.stopPropagation(); if (e.key === "Escape") finish(); else if (!e.repeat) next(); };
   box.onclick = e => { if (e.target.id === "introSkip") finish(); else next(); };
   document.addEventListener("keydown", key, true);
   show();
 }
+// The story starts the way the show does: you're the kid, at home, the night they take Dad for the purple.
+const PRO = { on: false, t: 0, fired: new Set(), clip: null };
+const proFig = {};
+function makePrologueCast() {
+  if (proFig.dad) return;
+  proFig.dad = figure({ flatcap: true }); scene.add(proFig.dad);
+  proFig.sword = (() => { // Dad's purple: a long glowing blade, a pale crescent guard, a grip and a round pommel
+    const g = new THREE.Group(), pm = basic(HEX.purple), pale = basic(0xf0e6ff);
+    const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.1, 1.5, 4), pm); blade.position.y = 0.95;
+    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.03, 1.45, 4), pale); edge.position.set(0, 0.95, 0.06);
+    const guardBar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 14, Math.PI), pale); guardBar.position.y = 0.2; guardBar.rotation.x = Math.PI;
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 6), pale); grip.position.y = 0.02;
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), pale); pommel.position.y = -0.16;
+    g.add(blade, edge, guardBar, grip, pommel); const gl = glow(HEX.purple, 3.6); gl.position.y = 0.9; g.add(gl); scene.add(g); return g;
+  })();
+  proFig.light = new THREE.PointLight(HEX.purple, 2.4, 16, 2); scene.add(proFig.light);
+  proFig.guards = [0, 1, 2].map(() => { const g = figure({ armor: true, scale: 1.08 }); holdSpear(g, "R"); holdLantern(g, "L"); scene.add(g); return g; });
+  proFig.gov = figure({ tophat: true, cape: 0x1d1e22, scale: 1.08 }); scene.add(proFig.gov);
+  proFig.sterling = figure({ hair: true, cape: 0xeceef0, scale: 0.66 }); scene.add(proFig.sterling);
+  proFig.wagon = makeWagon();
+}
+function showCast(on) { for (const k of ["dad", "sword", "gov", "sterling", "wagon"]) proFig[k].visible = on; proFig.light.visible = on; proFig.guards.forEach(g => { g.visible = on; }); }
+function playClip(n, line, who = "") { // the show's own narration for this moment, with the words on screen
+  VOICE.note(line);
+  $("toast").textContent = (who ? who + ": " : "") + line; $("toast").hidden = false; toastTimer = 2 + line.length / 14;
+  if (PRO.clip) { try { PRO.clip.pause(); } catch (e) {} PRO.clip = null; }
+  if (SFX.muted()) return;
+  try { const a = new Audio(`vo/ep1_${String(n).padStart(2, "0")}.mp3`); PRO.clip = a; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+}
+const PRO_WAY = () => [new V3(24, 0, 12), new V3(14, 0, 2), new V3(2, 0, -6), new V3(-8, 0, -22), new V3(PRISON_DOOR.x + 2.6, 0, PRISON_DOOR.z)];
+function startPrologue() {
+  makePrologueCast(); showCast(true); proFig.guards.forEach(g => { g.visible = false; }); proFig.gov.visible = proFig.sterling.visible = proFig.wagon.visible = false;
+  PRO.on = true; PRO.t = 0; PRO.fired = new Set();
+  screenOpen = false; $("screen").hidden = true; $("mute").hidden = $("pause").hidden = false; drawMute(); $("touch").hidden = !TOUCH; $("keys").hidden = TOUCH; $("proSkip").hidden = false;
+  player.scale.setScalar(0.64); player.userData.scarfG.visible = false; showGear(); // a kid: no scarf, no knife, none of the gear he gets later
+  room = { kind: "house", i: 0, t: 0, from: new V3(houses[0].x, 0, houses[0].z), prologue: true }; dressHouse(0);
+  P.pos.set(HOUSE.x - 2.6, 0, HOUSE.z + 1.4); P.vy = 0; P.yaw = Math.PI * 0.8; camYaw = Math.PI * 0.82; camPitch = 0.32; snapCamera();
+  S.daylight = 0.08; SFX.mood("room");
+}
+function finishPrologue(skipped) {
+  if (!PRO.on) return;
+  PRO.on = false; if (PRO.clip) { try { PRO.clip.pause(); } catch (e) {} PRO.clip = null; } VOICE.stop();
+  showCast(false); player.scale.setScalar(1); player.userData.scarfG.visible = true; room = null; $("proSkip").hidden = true; $("toast").hidden = true;
+  P.pos.set(HOME_SPOT.x, 0, HOME_SPOT.z); P.vy = 0; camYaw = Math.PI * 1.15; camPitch = 0.36; S.daylight = 1;
+  const go = () => startGame(null);
+  if (skipped) return go();
+  screenOpen = true; // nine years later: the rest of the opening, in the show's words
+  coldOpen(go, [{ who: "", line: "Nine years later.", secs: 2.4 }, { i: 4 }, { i: 6 }, { i: 7 }, { i: 10 }]);
+}
+function proPhase() { const T = PRO.t; return T < 6.6 ? "home" : T < 8.8 ? "guards" : T < 12.6 ? "grab" : T < 15.6 ? "drag" : T < 27 ? "street" : "governor"; }
+function updatePrologue(dt, t) {
+  if (!PRO.on) return;
+  PRO.t += dt; const T = PRO.t, F = proFig, cue = (at, fn) => { if (T >= at && !PRO.fired.has(at)) { PRO.fired.add(at); fn(); } };
+  const TX = HOUSE.x + 1.2, TZ = HOUSE.z - 0.9, DOOR = new V3(HOUSE.x - 1.5, 0, HOUSE.z + HOUSE.hd - 0.5);
+  const put = (g, x, z, yaw, y = 0) => { g.position.set(x, y, z); g.rotation.y = yaw; };
+  cue(0.2, () => playClip(1, "In my world, everything you own has a color."));
+  cue(3.6, () => { playClip(2, "My dad went to prison for the wrong one."); caption("MY DAD WENT TO PRISON FOR THE *WRONG* ONE", CSS.purple, 2.8); });
+  cue(6.6, () => { SFX.creak(); SFX.alarm(); F.guards.forEach(g => { g.visible = true; }); });
+  cue(8.8, () => { playClip(3, "It's mine! I swear! I summoned it myself!", "Dad"); caption("IT'S MINE! I *SWEAR*!", CSS.purple, 3); });
+  cue(15.6, () => { // out into the snow: the wagon is already rolling
+    room = null; const h = houses[0], sx = h.x + Math.sin(h.rot) * 7, sz = h.z + Math.cos(h.rot) * 7; P.pos.set(sx, groundAt(sx, sz), sz); P.yaw = h.rot + 2.2; camYaw = h.rot + 2.2; camPitch = 0.4; snapCamera(); // out in the street, watching
+    F.wagon.visible = F.gov.visible = F.sterling.visible = true; F.light.visible = false; F.wagonD = 0; SFX.mood("calm");
+    playClip(4, "They said people like us don't get purple, so he must have stolen it.");
+  });
+  cue(27, () => caption("PEOPLE LIKE US DON'T GET *PURPLE*", CSS.purple, 3.6));
+  cue(31, () => finishPrologue(false));
+  if (T < 15.6) { // at home: Dad at the table with his purple; the guards come in, take it, and take him
+    const dadAt = new V3(TX + 0.3, 0, TZ - 1.25);
+    let dad = dadAt.clone(), up = false;
+    const spots = [new V3(TX - 0.7, 0, TZ - 1.4), new V3(TX + 1.3, 0, TZ - 1.4), new V3(TX + 0.3, 0, TZ + 0.2)];
+    F.guards.forEach((g, i) => {
+      let at;
+      if (T < 6.6) at = DOOR.clone();
+      else if (T < 8.8) at = DOOR.clone().lerp(spots[i], smooth((T - 6.6) / 2.2));
+      else if (T < 12.6) at = spots[i].clone();
+      else at = spots[i].clone().lerp(DOOR.clone().add(new V3(i === 1 ? 0.6 : -0.6, 0, -0.4 - i * 0.5)), smooth((T - 12.6) / 3));
+      const moving = (T > 6.6 && T < 8.8) || T > 12.6, to = (T < 12.6 ? dadAt : DOOR);
+      put(g, HOUSE.x * 0 + at.x, at.z, Math.atan2(to.x - at.x, to.z - at.z)); walkAnim(g, t + i, moving, false, dt);
+    });
+    if (T >= 8.8) { up = true; if (T >= 12.6) dad = dadAt.clone().lerp(DOOR.clone().add(new V3(0, 0, -0.9)), smooth((T - 12.6) / 3)); }
+    put(F.dad, dad.x, dad.z, T >= 12.6 ? Math.atan2(DOOR.x - dad.x, DOOR.z - dad.z) : 0); walkAnim(F.dad, t, T >= 12.6, false, dt);
+    if (up) { const u = F.dad.userData; u.armL.rotation.x = u.armR.rotation.x = -2.6; u.foreL.rotation.x = u.foreR.rotation.x = -0.1; } // "I swear!"
+    if (T < 9.6) { F.sword.position.set(TX, 0.98, TZ); F.sword.rotation.set(0, 0, Math.PI / 2); } // lying on the table
+    else { const g = F.guards[2]; F.sword.position.set(g.position.x, 3.2, g.position.z); F.sword.rotation.set(0, 0, 0); } // a guard holds it up
+    F.light.position.set(F.sword.position.x, 2.2, F.sword.position.z);
+  } else { // the street: the cage wagon takes Dad to the prison; the governor holds up the purple
+    const way = PRO_WAY(); F.wagonD = Math.min((F.wagonD || 0) + dt * 5, 1e9);
+    let d = F.wagonD, k = 0; while (k < way.length - 1 && d > way[k].distanceTo(way[k + 1])) { d -= way[k].distanceTo(way[k + 1]); k++; }
+    const a = way[Math.min(k, way.length - 1)], b = way[Math.min(k + 1, way.length - 1)], seg = a.distanceTo(b) || 1, f = k >= way.length - 1 ? 1 : Math.min(1, d / seg);
+    const wp = a.clone().lerp(b, f), dir = b.clone().sub(a).normalize(), yaw = Math.atan2(dir.x, dir.z), moving = k < way.length - 1;
+    put(F.wagon, wp.x, wp.z, yaw, heightAt(wp.x, wp.z)); if (moving) F.wagon.wheels.forEach(w => { w.rotation.x += dt * 8; });
+    put(F.dad, wp.x, wp.z, yaw + Math.PI, heightAt(wp.x, wp.z) + 1.2); walkAnim(F.dad, t, false, false, dt);
+    { const u = F.dad.userData; u.armL.rotation.x = u.armR.rotation.x = -1.3; } // hands on the bars
+    F.guards.forEach((g, i) => {
+      const side = new V3(dir.z, 0, -dir.x), off = i === 2 ? dir.clone().multiplyScalar(4) : side.clone().multiplyScalar(i ? 2.1 : -2.1);
+      const gp = wp.clone().add(off); put(g, gp.x, gp.z, yaw, heightAt(gp.x, gp.z)); walkAnim(g, t + i, moving, false, dt);
+    });
+    const gx = PRISON_DOOR.x + 4.5, gz = PRISON_DOOR.z - 3.2, face = Math.atan2(wp.x - gx, wp.z - gz);
+    put(F.gov, gx, gz, face, heightAt(gx, gz)); walkAnim(F.gov, t, false, false, dt);
+    put(F.sterling, gx + 1.3, gz + 1.0, face, heightAt(gx, gz)); walkAnim(F.sterling, t, false, false, dt);
+    if (T >= 27) { // the governor has the purple now, held up for everyone to see
+      const u = F.gov.userData; u.armR.rotation.x = -2.9; F.sword.position.set(gx + 0.3, heightAt(gx, gz) + 4.4, gz); F.sword.rotation.set(0, 0, 0);
+    } else { const g = F.guards[2]; F.sword.position.set(g.position.x, g.position.y + 3.2, g.position.z); F.sword.rotation.set(0, 0, 0); }
+  }
+}
+tap("proSkip", () => finishPrologue(true));
 function titleScreen() {
   const saved = load();
   $("boot").innerHTML = `<h1>Geoffrey <span>The Traveler</span></h1>
@@ -3188,7 +3300,7 @@ function titleScreen() {
     ${controlsHTML()}
     <div class="row">${saved ? `<button class="btn" id="cont">Continue</button><button class="btn alt" id="new">New game</button>` : `<button class="btn" id="new">Play</button>`}</div>`;
   if (saved) $("cont").onclick = () => startGame(saved);
-  $("new").onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} SFX.init(); $("screen").hidden = true; coldOpen(() => startGame(null)); };
+  $("new").onclick = () => { try { localStorage.removeItem(SAVE); } catch (e) {} SFX.init(); startPrologue(); }; // the story starts the way the show does
 }
 function endCard() {
   screenOpen = true; $("cap").style.opacity = 0; capTimer = 0; $("toast").hidden = true; toastTimer = 0; SFX.end();
@@ -3251,6 +3363,7 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     narrated: () => VOICE.said(), people: () => townsfolk.length + crowd.length + hunters.length, birds: () => crows.birds.length,
     wanted: () => !!S.wanted, wallR: () => WALL_R, prisonH: () => PRISON.h, birdsResting: () => crows.birds.filter(b => b.perch && b.air < 0.05).length,
     barks: () => barkCount, event: r => startEvent(r), evPhase: () => ev ? ev.phase : "none", evCount: () => evCount, spiders: () => enemies.filter(e => e.kind === "spider" && e.alive).length,
+    prologue: () => ({ on: PRO.on, t: +PRO.t.toFixed(1), phase: PRO.on ? proPhase() : "done" }), skipPrologue: () => finishPrologue(true),
     skipIntro: () => { if (!$("intro").hidden) $("introSkip").click(); },
     pose: (t, run) => { debugPose = t == null ? null : { t, run: !!run }; }, force: r => { forceRoll = r; },
     rolls: (n, sl) => { const h = {}; for (let i = 0; i < n; i++) { const r = rollRank(sl); h[r] = (h[r] || 0) + 1; } return h; },
