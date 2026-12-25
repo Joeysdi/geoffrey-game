@@ -299,6 +299,7 @@ const GEAR = {
   "Green boots": { rank: "green", what: "The fast kind. You run faster." },
   "Green breastplate": { rank: "green", what: "Hunters save ten years for one. Bites hurt half as much." },
   "Green rope": { rank: "green", what: "The kind that doesn't let go. It gets you over gaps." },
+  "Second gauntlet": { rank: "blue", what: "For my left hand. My knife is two halves now, forty feet each." },
   "Blue gauntlet": { rank: "blue", what: "On my knife arm. No time to learn it: it throws my knife out forty feet, all the way around, and brings it back." },
   "Blue greaves": { rank: "blue", what: "They stick to anything. You jump much higher." },
   "Blue helm": { rank: "blue", what: "It sees through the mist." },
@@ -381,7 +382,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 700);
 // the show's world: misty neutral greys by day, a deep blue-grey at night, one glowing colour at a time
 const FOG = { day: new THREE.Color(0xc2c4c7), night: new THREE.Color(0x34415f), pit: new THREE.Color(0x17181b),
-  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28) };
+  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28), sea: new THREE.Color(0x1d2a33), under: new THREE.Color(0x0d4651) };
 scene.fog = new THREE.Fog(FOG.day.clone(), 16, 160);
 scene.background = scene.fog.color;
 const hemi = new THREE.HemisphereLight(0xf2f4f6, 0x55585e, 0.95); scene.add(hemi);
@@ -1444,6 +1445,7 @@ const heldKnife = new THREE.Mesh(bladeG, knifeLit);
 heldKnife.position.set(0, -0.72, 0.03); heldKnife.rotation.x = 0.12; player.userData.handR.add(heldKnife); // hilt in his fist, point down
 const knifeGuard = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.07), knifeLit); knifeGuard.position.y = 0.66; heldKnife.add(knifeGuard);
 const heldGlow = glow(HEX.green, 1.7); heldGlow.position.set(0, -0.7, 0.08); player.userData.handR.add(heldGlow);
+const heldKnife2 = new THREE.Mesh(bladeG, knifeLit); heldKnife2.position.set(0, -0.52, 0.03); heldKnife2.rotation.x = 0.12; heldKnife2.scale.y = 0.62; heldKnife2.visible = false; player.userData.handL.add(heldKnife2); // (the green half)
 const G = {};
 (function gear() {
   const u = player.userData;
@@ -1458,6 +1460,7 @@ const G = {};
   G.helm = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.3), basic(HEX.blue)); G.helm.position.y = 2.32; u.headInner.add(G.helm);
   G.scarf = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.34, 8), lam(0x8c96a3)); G.scarf.position.y = -0.24; u.foreR.add(G.scarf);
   G.gauntR = new THREE.Mesh(cap(0.1, 0.44, 0.085), basic(0x9fd4ff)); G.gauntR.position.y = -0.22; G.gauntR.visible = false; u.foreR.add(G.gauntR); // the blue gauntlet on his knife arm (episode 3)
+  G.gauntL = new THREE.Mesh(cap(0.1, 0.44, 0.085), basic(0x9fd4ff)); G.gauntL.position.y = -0.22; G.gauntL.visible = false; u.foreL.add(G.gauntL); // and the second, for his left hand (episode 6)
   // "Green. A collar." (episode 1's second summon): a glowing green ring round his neck, a short chain hanging down the front
   G.collar = new THREE.Group(); const cm = basic(HEX.green);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 20), cm); ring.rotation.x = Math.PI / 2; G.collar.add(ring);
@@ -1470,6 +1473,7 @@ function showGear() {
   G.greaveL.visible = G.greaveR.visible = has("Blue greaves");
   G.helm.visible = has("Blue helm");
   G.collar.visible = !!S.collar && !S.hid; // (buried in the ash with the knife for a minute, in episode 2)
+  G.gauntL.visible = has("Second gauntlet");
 }
 const P = { pos: new V3(HOME_SPOT.x, 0, HOME_SPOT.z), vy: 0, yaw: 0, hp: 5, max: 5, ground: true, knives: [], cd: 0, spinCD: 0,
   cloak: 0, cloakCD: 0, hurtCD: 0, calm: 0, moving: false, roping: null, swing: 0, spinAnim: 0, safeT: 0 };
@@ -2008,7 +2012,8 @@ const QUESTS = [
     target: () => S.crossed ? oldMan.pos : ropeSouth.pos },
   { title: "Prove yourself in the hole", hint: () => "The top of the wall was broken off. Climb down.", target: () => holeSpot.pos },
   { title: "Prove yourself in the cage", hint: () => cageHint(), target: () => null },
-  { title: "A dragon that owes me its life", hint: () => "To be continued.", target: () => null },
+  { title: "A dragon that owes me its life", hint: () => E6.stage === "tame" ? (E6.chinDown ? `Strap the collar on the green stump. ${PRESS} ${KEY.talk}.` : E6.fired.has("t7") ? `Show him the collar. ${PRESS} ${KEY.talk} by the last head.` : "The last head begged. So I put my knife down.") : E6.stage === "lore" ? "Cleo, and the old man's story." : seaHint(), target: () => null },
+  { title: "Ride out with Cleo", hint: () => "To be continued.", target: () => null },
 ];
 function setQuest(i) { S.quest = i; save(); }
 
@@ -2360,6 +2365,7 @@ function enterSink(s) {
 }
 function roomSwing() {
   if (room.kind === "cage") return cageSwing();
+  if (room.kind === "sea") return seaSwing();
   if (room.kind === "visit" || room.kind === "house" || (room.kind === "pit" && P.cd > 0)) return;
   P.cd = 0.5; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(room.kind !== "pit");
   if (room.kind === "pit") { ringFx(P.pos, 4.5, HEX.green); return; }
@@ -2556,6 +2562,7 @@ $("menu").addEventListener("click", e => {
   else if ("restartYes" in t.dataset) restartGame();
   else if (t.dataset.vote) castVote(t.dataset.vote);
   else if (t.dataset.vote5) castVote5(t.dataset.vote5);
+  else if (t.dataset.vote6) castVote6(t.dataset.vote6);
   else if (t.dataset.vote4) castVote4(t.dataset.vote4);
   else if (t.dataset.vote2) castVote2(t.dataset.vote2);
   else if (t.dataset.vote3) castVote3(t.dataset.vote3);
@@ -2574,7 +2581,9 @@ function doSummon() {
   const witnessed = rank !== "grey" && witness("summon"); // a grey in front of the guards: nobody cares
   if (witnessed) goWanted();
   let name, what;
-  if (room && room.kind === "cage") { // the show's own rolls in the cage: six grey junk, then the blue
+  if (room && room.kind === "sea" && E6.stage === "under") { // three greens under the water: blue, a second gauntlet
+    rank = "blue"; name = "Second gauntlet"; what = "For my left hand."; if (!has(name)) addItem(name); showGear(); later(0.4, ep6SecondGauntlet);
+  } else if (room && room.kind === "cage") { // the show's own rolls in the cage: six grey junk, then the blue
     if (E5.junk >= 6 || used.includes("blue")) {
       if (!used.includes("blue") && S.sparks.blue > 0) { S.sparks.blue--; S.sparks.grey++; } // (two greys and the blue)
       rank = "blue"; name = "Blue greaves"; what = "They stick to anything."; if (!has(name)) addItem(name); showGear(); E5.greaves = true; later(0.4, ep5Greaves);
@@ -2702,6 +2711,7 @@ addEventListener("keydown", e => {
     if (menuKind === "vote3") { if (k === "a" || k === "1" || k === "enter") castVote3("a"); else if (k === "b" || k === "2") castVote3("b"); return; }
     if (menuKind === "vote2") { if (k === "a" || k === "1") castVote2("a"); else if (k === "b" || k === "2" || k === "enter") castVote2("b"); return; }
     if (menuKind === "vote4") { if (k === "a" || k === "1" || k === "enter") castVote4("a"); else if (k === "b" || k === "2") castVote4("b"); return; }
+    if (menuKind === "vote6") { if (k === "a" || k === "1" || k === "enter") castVote6("a"); else if (k === "b" || k === "2") castVote6("b"); return; }
     if (menuKind === "vote5") { if (k === "a" || k === "1" || k === "enter") castVote5("a"); else if (k === "b" || k === "2") castVote5("b"); return; }
     if (menuKind === "pause") { if (k === "escape" || k === "p") closeMenu(); else if (k === "enter" || k === " ") { const b = document.activeElement && document.activeElement.closest && document.activeElement.closest("#menu button") || $("menu").querySelector("button"); if (b) b.click(); } return; }
     if ($("menu").querySelector(".reveal")) { const cont = $("menu").querySelector(".reveal [data-close]"); if (cont && ["enter", " ", "e", "escape", "b"].includes(k)) cont.click(); return; }
@@ -2812,6 +2822,7 @@ function updatePlayer(dt, t) {
     P.pos.set(BRIDGE_X, DECK_Y + Math.sin(k * Math.PI) * 4, r.z0 + (r.z1 - r.z0) * k);
     if (r.t >= 1) { P.roping = null; if (P.pos.z < RIVER_Z && !S.crossed) { S.crossed = true; save(); } }
   } else if (E5.climb || E5.hang) { climbStep(dt);
+  } else if (room && room.kind === "sea") { if (E6.ride) rideStep(dt); else { P.vy = 0; P.moving = P.running = false; } // (riding his dragon, or held under the water)
   } else {
     let ix = 0, iz = 0;
     if (!busy() && !E1.pin) { // (pinned under the deadwood's jaws: nowhere to go)
@@ -2874,7 +2885,9 @@ function updatePlayer(dt, t) {
   pShadow.position.set(P.pos.x, groundAt(P.pos.x, P.pos.z) + 0.05, P.pos.z);
   const wrapped = (!room && inTown(P.pos)) || (room && room.kind === "house"), hidden = room && room.kind === "visit"; // wrapped like a stick in town and indoors
   heldKnife.material = knifeGuard.material = S.knife === "half" ? knifeHalf : wrapped ? knifeWrapped : knifeLit; heldKnife.scale.y = S.knife === "half" ? 0.55 : 1;
+  const halves = !!S.halves && S.knife === "green"; if (halves) { heldKnife.material = knifeGuard.material = knifeHalf; heldKnife.scale.y = 0.55; } // the grey hilt half
   heldKnife.visible = !hidden && !P.knives.length && !PRO.on && S.knife !== "none"; // the kid has no knife yet, nor does Geoffrey before his summon
+  heldKnife2.visible = heldKnife.visible && halves; heldKnife2.material = wrapped ? knifeWrapped : knifeLit;
   heldGlow.visible = !wrapped && heldKnife.visible && S.knife !== "half";
   G.scarf.visible = has("Dad's scarf") && wrapped;
   G.gauntR.visible = has("Blue gauntlet") && !G.scarf.visible; // (Mom wrapped it in Dad's scarf so it wouldn't glow)
@@ -3109,7 +3122,7 @@ function updatePeople(dt, t) {
   for (const th of things) {
     const shown = th.shown();
     if (th.g) th.g.visible = th.shadow.visible = shown && distXZ(th.pos, camera.position) < 85;
-    if (!shown || room) continue;
+    if (!shown || (room && !th.inRoom)) continue; // (a few spots work inside a room: the cage)
     const d = distXZ(th.pos, P.pos);
     if (d < th.range && d < nd && !(th === mom && mom.mode === "scene") && !E1.pin && !(E2.on && th !== ashPlace)) { nd = d; near = th; } // (no chats mid-scene)
     const turns = th.face && th.g && d < 10 && !(th === mom && mom.mode === "scene");
@@ -3145,7 +3158,7 @@ function tick(dt, t) {
   if (P.calm > 5 && P.hp < P.max) P.hp = Math.min(P.max, P.hp + dt * .25);
   if (S.quest === 0 && !PRO.on && !E2.on && (!S.ep1 || S.ep1 === "done")) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
   updateTimers(dt); updateKnives(dt); updateEnemies(dt, t); updateGuards(dt, t); updateWatchers(dt, t); updateMother(dt);
-  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateSleep(); triggers();
+  updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateEp6(dt, t); updateSleep(); triggers();
   if (!room && S.daylight < .4 && !inTown(P.pos) && Math.random() < dt * 0.6) SFX.chirp(); // crickets at night
   if (room && room.kind !== "visit" && room.kind !== "house" && Math.random() < dt * 0.5) SFX.drip();
   if (!room && !P.roping && P.cloak <= 0 && P.safeT <= 0 && !scene2 && S.quest >= 3) for (const s of sinkholes) if (s.alive && Math.hypot(s.x - P.pos.x, s.z - P.pos.z) < 2.3) { enterSink(s); break; }
@@ -3167,11 +3180,13 @@ function camBlock(target, want) {
 function updateCamera(dt) {
   const target = P.pos.clone(); target.y += 2.3 * player.scale.y; // (lower for the kid)
   if (E1.pin && E1.boss) target.lerp(new V3(E1.boss.pos.x, target.y + 1.6, E1.boss.pos.z), 0.4); // pinned: frame him and the jaws over him
-  const dist = room ? (room.kind === "cage" ? camDist + 5 : Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7)) : camDist;
+  const dist = room ? (room.kind === "cage" || room.kind === "sea" ? camDist + 5 : Math.min(camDist, room.kind === "visit" || room.kind === "house" ? 5 : 7)) : camDist;
   if (E5.hang) target.y -= 4.4;
+  if (room && room.kind === "cage" && (E6.stage === "tame" || E6.stage === "lore") && DRAGON) target.lerp(new V3(DRAGON.pos.x, 13, DRAGON.pos.z), 0.3);
   const off = new V3(-Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), -Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(dist);
   const want = target.clone().add(off); if (room && room.kind === "cage") want.y = Math.min(want.y, CAGE.h - 1.2);
-  const gy = groundAt(want.x, want.z) + 0.8; if (want.y < gy) want.y = gy;
+  if (room && room.kind === "sea" && room.under) want.y = Math.min(want.y, -1.6); // (under the water with him)
+  else { const gy = groundAt(want.x, want.z) + 0.8; if (want.y < gy) want.y = gy; }
   if (!room) want.copy(camBlock(target, want));
   if (camera.position.distanceTo(want) > 40) camera.position.copy(want); else camera.position.lerp(want, 1 - Math.pow(0.0004, dt));
   if (shakeT > 0) { shakeT -= dt; camera.position.x += rand(-1, 1) * shakeT; camera.position.y += rand(-1, 1) * shakeT; }
@@ -3183,8 +3198,8 @@ const RIM_WHITE = new THREE.Color(1, 1, 1);
 function applyLight() { applySceneLight(); RIM.color.copy(scene.fog.color).lerp(RIM_WHITE, room ? 0.24 : 0.3); }
 function applySceneLight() {
   if (room) {
-    scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind]); scene.fog.near = room.kind === "cage" ? 30 : 4; scene.fog.far = room.kind === "visit" ? 26 : room.kind === "cage" ? 210 : 40;
-    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : room.kind === "cage" ? .62 : .45; sun.intensity = .08;
+    scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind === "sea" && room.under ? "under" : room.kind]); scene.fog.near = room.kind === "sea" ? (room.under ? 2 : 30) : room.kind === "cage" ? 30 : 4; scene.fog.far = room.kind === "visit" ? 26 : room.kind === "sea" ? (room.under ? 70 : 280) : room.kind === "cage" ? 210 : 40;
+    hemi.intensity = room.kind === "visit" || room.kind === "house" ? .7 : room.kind === "cage" || room.kind === "sea" ? .62 : .45; sun.intensity = .08;
   } else {
     const d = S.daylight;
     scene.fog.color.copy(FOG.night).lerp(FOG.day, d);
@@ -3241,7 +3256,7 @@ function hud(dt) {
     if (room && room.kind === "visit") { const left = room.visitEnd ? 0 : Math.max(0, 597 - room.t * 10.5); tn = `VISIT ENDS ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`;
       if (room.queueAt !== undefined) { const q = room.t - room.queueAt; tn = q < 1.6 ? tn : `AHEAD OF ME ${q < 3.6 ? 3 : q < 5 ? 2 : 1}`; } }
     if ($("topNote").textContent !== tn) $("topNote").textContent = tn; $("topNote").hidden = !tn; }
-  { const hv = !!(room && room.kind === "cage" && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
+  { const hv = !!(room && (room.kind === "cage" || room.kind === "sea") && DRAGON && (E5.hud || E5.notes.length)), key = hv ? (E5.hud ? DRAGON.heads.map(h => (h.alive && E5.lit.has(h.col) ? 1 : 0)).join("") : "-") + "|" + E5.notes.map(n => n[0]).join("|") : "";
     $("heads").hidden = !hv;
     if (hv && key !== E5.hudKey) { E5.hudKey = key; $("headTop").hidden = !E5.hud;
       $("headDots").innerHTML = E5.hud ? DRAGON.heads.map(h => `<span style="color:${CSS[h.col]}">${h.alive && E5.lit.has(h.col) ? "\u25c6" : "\u25c7"}</span>`).join("") : "";
@@ -3293,7 +3308,8 @@ function startGame(saved, ep1) {
   $("next").textContent = "";
   if (saved && S.visited && S.quest <= 2) return enterPit();
   if (saved && S.quest === 7) return startEp5(); // (the cage starts over)
-  if (saved && S.quest >= 8) return endCard();
+  if (saved && S.quest === 8) return resumeEp6();
+  if (saved && S.quest >= 9) return endCard();
   if (!saved && ep1) startEp1();
   else if (!saved) introEp2();
   else toast("Welcome back.", 2);
@@ -3788,7 +3804,7 @@ function showDragon(v) {
   for (const h of D.heads) { h.head.visible = v && h.alive; h.segs.forEach(([s, r]) => { s.visible = r.visible = v; }); h.joints.forEach(j => { j.visible = v; }); h.beam.visible = false; h.stump.visible = false; }
 }
 function updateDragon(dt, t) {
-  const D = DRAGON; if (!D || !room || room.kind !== "cage" || !D.g.visible) return;
+  const D = DRAGON; if (!D || !room || room.kind !== "cage" || !D.g.visible || E5.stage === "ep6") return;
   const me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z), st = E5.stage;
   // the body: through the gate, then always far from him (round him, never into a corner)
   let goal = null, speed = 5;
@@ -4024,13 +4040,314 @@ function castVote5(v) {
   clearTimeout(E5.voteT); if (menuKind === "vote5") closeMenu();
   if (E5.stage === "done") return;
   if (v === "b") toast("The comments said A: spare him.", 3);
-  E5.stage = "done"; later(1.4, leaveCage); // (episode 6 picks up here)
+  E5.stage = "done"; later(1.0, startEp6); // episode 6 picks up right here, in the cage
 }
 function ep5Greaves() { // "Blue. Greaves. They stick to anything."
   playClip("ep5_19", "Blue. Greaves. They stick to anything. Two blues in 15 tries. The governor's son, Sterling, needed a thousand for one.");
   E5.notes = [["2 BLUES IN 15 TRIES", CSS.blue]]; later(3.6, () => { if (E5.stage === "fight") E5.notes = [["2 BLUES IN 15 TRIES", CSS.blue], ["STERLING, THE GOVERNOR'S SON: 1 BLUE IN 1,000", "#e9ebee"]]; });
   later(9.8, () => { if (E5.stage === "fight" && !E5.hang) E5.notes = []; });
   later(2.4, () => toast(`${TOUCH ? "Tap Jump" : "Press Space"}: they stick to anything. Run up its neck.`, 6));
+}
+// ---------------- episode 6: "You told me to spare him. So now I have a three-headed dragon." ----------------
+// In the cage: the green collar from his second summon goes on a stump, the head grows back, and the dragon is his (TAMED).
+// Cleo, and the old man's story: Mom was his best apprentice. Lesson one: stop summoning with greys. Then the sea gate under
+// the lighthouse: 200 eels come in with the tide, he rides his dragon out among them; they drag him under (AIR 0:59), the green
+// head shields him, the blue head lures, the purple head poisons; three greens; summon: a second gauntlet, and the knife is two
+// halves, forty feet each. The tide goes out, something purple moves far out to sea, and the vote: ride out or hold him back.
+const SEA = { x: 7000, z: 7000, r: 70 };
+const E6 = { t: 0, fired: new Set(), stage: "", ride: false, built: false, kills: 0, eels: [], air: 59, knifeArm: false, ut: 0, voteT: 0, collarHeld: false, leash: null, cleo: null, purpleGlow: null, waterY: 0 };
+const EEL_G = new THREE.SphereGeometry(1, 10, 7);
+function makeCleo() { // pink hair (a band over the top, a long ponytail), a purple orb in her hand
+  const f = figure({ hair: true, hairColor: 0xf28fae });
+  const tail = new THREE.Mesh(cap(0.15, 1.2, 0.07), lam(0xe8679a)); tail.position.set(0, 2.2, -0.46); tail.rotation.x = 0.32; f.userData.headInner.add(tail);
+  const orb = glow(HEX.purple, 1.7); orb.position.set(0, -0.62, 0.1); f.userData.handR.add(orb);
+  f.visible = false; scene.add(f); return f;
+}
+function heldCollar() { // the collar in his left hand while he shows it
+  if (!E6.heldCollarMesh) { const c = new THREE.Group(), m = basic(HEX.green); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 18), m); c.add(ring, glow(HEX.green, 1.2)); c.position.set(0, -0.5, 0.1); player.userData.handL.add(c); E6.heldCollarMesh = c; }
+  return E6.heldCollarMesh;
+}
+function setNotes(n) { E5.notes = n; }
+function startEp6() { // straight on from the vote, still in the cage
+  E5.stage = "ep6"; E5.hud = true; E6.stage = "tame"; E6.t = 0; E6.fired = new Set(); E6.collarHeld = false; E6.cleo = E6.cleo || makeCleo();
+  clearTimeout(E5.voteT); setQuest(8);
+  const D = DRAGON; D.heads.forEach(h => { h.e6want = null; h.e6look = null; h.e6jaw = null; h.e6breathe = null; h.e6fast = null; });
+  episode(6, "You voted A: spare him", CSS.green);
+}
+const showPlace = place("The dragon", 0, 0, () => showCollar(), "Show him the collar", 7.5); showPlace.shown = () => room && room.kind === "cage" && E6.stage === "tame" && E6.fired.has("t7") && !E6.collarShown;
+showPlace.inRoom = true; const strapPlace = place("The stump", 0, 0, () => strapCollar(), "Strap the collar on", 6); strapPlace.inRoom = true; strapPlace.shown = () => room && room.kind === "cage" && E6.stage === "tame" && E6.chinDown && !E6.strapped;
+function showCollar() { // "He snapped at me twice. I held the collar where he could see it."
+  if (E6.collarShown) return; E6.collarShown = true; heldCollar().visible = true; G.collar.visible = false;
+  playClip("ep6_08", "He snapped at me twice."); E6.snapT = 0;
+  later(2.6, () => { playClip("ep6_09", "I held the collar where he could see it."); setNotes([["I SHOWED HIM THE COLLAR", "#e9ebee"]]); });
+  later(5.6, () => { playClip("ep6_10", "He put his chin back on the ground."); setNotes([["CHIN ON THE GROUND = HE GIVES UP", "#e9ebee"]]); E6.chinDown = true; toast(`${PRESS} ${KEY.talk} at the green stump: strap the collar on.`, 5); });
+}
+function strapCollar() { // the collar goes on the green stump, and the head grows back
+  if (E6.strapped) return; E6.strapped = true; heldCollar().visible = false; S.collar = false; showGear();
+  const D = DRAGON, g = D.heads.find(h => h.col === "green");
+  g.alive = true; g.grow = 0; SFX.reveal("green"); flash(CSS.green, .45);
+  if (!g.collarMesh) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.13, 6, 18), basic(HEX.green)); c.position.set(0, -0.35, -0.95); c.rotation.x = Math.PI / 2 - 0.45; g.head.add(c); g.collarMesh = c; }
+  g.collarMesh.visible = true;
+  if (!E6.leash) { E6.leash = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(), new V3()]), new THREE.LineBasicMaterial({ color: HEX.green })); E6.leash.frustumCulled = false; scene.add(E6.leash); }
+  E6.leash.visible = true;
+  playClip("ep6_11", "I strapped it on a stump, and the head grew back."); setNotes([["THE HEAD GREW BACK", CSS.green]]);
+  later(4.4, () => { playClip("ep6_12", "It takes two heads to grow one back. Now he had two."); setNotes([["2 HEADS GROW 1 BACK", "#e9ebee"]]); E6.breatheBlue = true; });
+  later(8.6, () => { const b = D.heads.find(h => h.col === "blue"); b.alive = true; b.grow = 0; E6.breatheBlue = false; SFX.growl(b.pos); setNotes([["THREE HEADS AGAIN", "#e9ebee"]]); });
+  later(10.4, () => { playClip("ep6_13", "A green line ran through his whole body."); E6.greenLine = 1; });
+  later(13.4, () => { playClip("ep6_14", "He's mine."); card("TAMED", "", CSS.green); setNotes([]); E5.hud = false; });
+  later(15.6, ep6Lore);
+}
+function ep6Lore() { // Cleo, and the old man's story
+  E6.stage = "lore"; const c = E6.cleo; c.visible = true;
+  c.position.set(CAGE.x + 8, 0, CAGE.z + CAGE.hd - 4); c.rotation.y = Math.PI; E6.cleoWalk = 0;
+  dialog([
+    ["Cleo", "Does he have a name?", () => setNotes([["THE FIRST ONE HERE TO SPEAK TO ME", "#e9ebee"]]), "ep6_15"],
+    ["Geoffrey", "Not yet.", "ep6_16"],
+    ["Cleo", "Then I'll think of one.", "ep6_17"],
+    ["The old man", "Step back, Cleo.", () => { setNotes([]); card("CLEO", "", "#f28fae"); }, "ep6_18"],
+    ["The old man", "A collar only locks on a beast that gives up.", () => setNotes([["A COLLAR ONLY LOCKS IF THE BEAST GIVES UP", "#e9ebee"]]), "ep6_19"],
+    ["The old man", "Ten people have won in that cage. All ten killed their dragon.", () => setNotes([["10 WON IN THAT CAGE · ALL 10 KILLED THEIR DRAGON", "#e9ebee"]]), "ep6_20"],
+    ["Geoffrey", "My mom said you'd tell me everything. So tell me.", () => setNotes([["MY MOM SENT ME HERE", "#e9ebee"]]), "ep6_21"],
+    ["The old man", "Jill stood in that cage nine years ago. Her needle came out of it.", () => { setNotes([]); flash(CSS.purple, .4); }, "ep6_22"],
+    ["The old man", "She was my best apprentice.", () => setNotes([["MY MOM WAS HIS BEST APPRENTICE", "#e9ebee"]]), "ep6_23"],
+    ["The old man", "If they ever took her, she would send me her son.", () => setNotes([["THEIR DEAL: IF SHE WAS TAKEN, SHE SENDS ME", "#e9ebee"]]), "ep6_24"],
+    ["The old man", "Ten purples and a gold can't open that prison.", () => setNotes([["10 PURPLES + 1 GOLD: NOT ENOUGH", CSS.purple]]), "ep6_25"],
+    ["The old man", "The best summoner alive can.", () => setNotes([["THEY NEED THE BEST SUMMONER ALIVE", "#e9ebee"]]), "ep6_26"],
+    ["The old man", "She saw the blue on your arm, and she knew.", () => setNotes([["MY MOM SAW MY BLUE GAUNTLET", CSS.blue]]), "ep6_27"],
+    ["Cleo", "They have my brother.", () => setNotes([["EVERYONE HERE HAS SOMEBODY IN THAT PRISON", "#e9ebee"]]), "ep6_28"],
+    ["Geoffrey", "My mom. And my dad.", "ep6_29"],
+    ["The old man", "Lesson one. Stop summoning with greys.", () => { setNotes([]); card("LESSON ONE", "Stop summoning with greys", CSS.gold); }, "ep6_30"],
+  ], ep6ToSea);
+}
+function buildSea() { // the sea cave under the lighthouse: dark water, a ring of rock, a stone arch out to the open sea, a ledge
+  const g = new THREE.Group(), C = SEA, rock = lam(0x252a31);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(400, 48), new THREE.MeshLambertMaterial({ color: 0x1c3944, side: THREE.DoubleSide })); water.rotation.x = -Math.PI / 2; water.position.set(C.x, 0, C.z); g.add(water); world.seaWater = water;
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(84, 90, 64, 40, 1, true, Math.PI * 1.12, Math.PI * 1.76), new THREE.MeshLambertMaterial({ color: 0x22262c, side: THREE.BackSide })); wall.position.set(C.x, 26, C.z); g.add(wall);
+  const roof = new THREE.Mesh(new THREE.CircleGeometry(90, 40), new THREE.MeshLambertMaterial({ color: 0x1b1e23, side: THREE.DoubleSide })); roof.rotation.x = Math.PI / 2; roof.position.set(C.x, 58, C.z); g.add(roof);
+  for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(8, 58, 8), rock); pil.position.set(C.x + sx * 22, 24, C.z - 82); g.add(pil); } // the arch: the sea gate
+  const top = new THREE.Mesh(new THREE.BoxGeometry(52, 10, 9), rock); top.position.set(C.x, 46, C.z - 82); g.add(top);
+  world.seaGate = new THREE.Mesh(new THREE.BoxGeometry(36, 40, 1.2), lam(0x3a3f46)); world.seaGate.position.set(C.x, 20, C.z - 82); g.add(world.seaGate);
+  for (let i = 0; i < 7; i++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(3 + (i % 3) * 2, 12 + (i % 4) * 5, 6), lam(0x15171b)); cone.position.set(C.x + (i - 3) * 26 + Math.sin(i * 3) * 8, 3, C.z - 130 - (i % 3) * 30); g.add(cone); }
+  for (const [mx, mz] of [[-30, -230], [42, -300]]) { const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 34, 6), lam(0x2a2d33)); mast.position.set(C.x + mx, 14, C.z + mz); const yard = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 0.6), lam(0x2a2d33)); yard.position.set(C.x + mx, 24, C.z + mz); g.add(mast, yard); }
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(50, 7, 12), rock); ledge.position.set(C.x, 3, C.z + 72); g.add(ledge);
+  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 50, 6), lam(0x8a9099)); chain.position.set(C.x - 4, 32, C.z + 70); g.add(chain);
+  world.seaCrowd = [];
+  for (let i = 0; i < 10; i++) { // the old man (gold) and nine apprentices (purple) on the ledge; Cleo rides with him
+    const old = i === 4, f = figure(Object.assign({ cheap: true }, old ? { beret: true, color: 0x3b3c41 } : [{ flatcap: true }, {}, { beret: true }, { cape: 0x2b2d31 }, { tophat: true }, {}, { flatcap: true }, { cape: 0x3a3c42 }, {}][i - (i > 4)]));
+    f.position.set(C.x - 18 + i * 4, 6.5, C.z + 70); f.rotation.y = Math.PI; g.add(f);
+    const lit = glow(old ? HEX.gold : HEX.purple, old ? 2.6 : 1.5); lit.position.set(0, -0.6, 0.1); f.userData[old ? "handL" : "handR"].add(lit); world.seaCrowd.push(f);
+  }
+  E6.purpleGlow = glow(HEX.purple, 70); E6.purpleGlow.material.fog = false; E6.purpleGlow.position.set(C.x + 14, 1, C.z - 240); E6.purpleGlow.visible = false; g.add(E6.purpleGlow);
+  scene.add(g); world.sea = g;
+}
+function ep6ToSea() { // "Ships sink off this lighthouse. The eels eat the cargo." Then the sea gate.
+  E6.stage = "sea"; setNotes([["SUNK SHIPS · LOST CARGO", "#e9ebee"]]);
+  playClip("ep6_31", "Ships sink off this lighthouse. The eels eat the cargo. Better food. Better sparks.");
+  later(2.2, () => setNotes([["THE EELS EAT THE CARGO", "#e9ebee"]])); later(4.2, () => setNotes([["BETTER FOOD = BETTER SPARKS", CSS.green]]));
+  later(6.6, enterSea);
+}
+function enterSea() {
+  if (!world.sea) buildSea();
+  room = { kind: "sea", from: holeSpot.pos.clone(), t: 0 }; E6.cleo.visible = false;
+  const D = DRAGON; D.pos.set(SEA.x, -5.5, SEA.z + 30); D.yaw = Math.PI; D.heads.forEach(h => { h.alive = true; h.grow = 1; h.pos.copy(dragonWorld(h.rest)); h.e6want = null; h.e6breathe = null; });
+  E6.ride = false; P.pos.set(SEA.x - 6, 6.5, SEA.z + 66); P.vy = 0; P.yaw = Math.PI; camYaw = Math.PI; camPitch = 0.25; snapCamera();
+  world.seaGate.position.y = 20; E6.waterY = 0; world.seaWater.position.y = 0; SFX.mood("room");
+  later(0.6, () => { playClip("ep6_32", "He opened the sea gate. The tide brought in 200 eels."); SFX.gush(); E6.gateOpen = true; });
+  later(3, () => { setNotes([["200 EELS", "#ff7a6b"]]); E6.spawning = true; });
+  later(5.4, () => { playClip("ep6_33", "The others each got ten. You have a dragon.", "The old man"); setNotes([["THE OTHERS: 10 EELS EACH", "#e9ebee"], ["ME: 200 EELS", "#ff7a6b"]]); });
+  later(9.6, () => { playClip("ep6_34", "So I got on my dragon."); setNotes([["MY DRAGON", CSS.green]]); E6.ride = true; E6.stage = "eels"; E6.eelsAt = E6.t; });
+  later(12.4, () => { playClip("ep6_35", "Three heads biting. My knife. Forty feet out."); setNotes([["MY REACH: 40 FEET", "#9fd0ff"]]); toast(`Ride with WASD. Swing all the way around: ${PRESS} ${KEY.spin}.`, 5); });
+  later(17.6, () => { playClip("ep6_36", "Eels chase what shines. He ate the ones that went for his throats."); setNotes([["THEY CHASE WHAT SHINES", "#e8c04a"], ["HIS THROATS SHINE TOO · HE ATE THOSE", "#e8c04a"]]); });
+  later(22, () => { if (E6.stage === "eels") setNotes([]); });
+}
+function makeEel() {
+  const g = new THREE.Group(), segs = [];
+  for (let k = 0; k < 5; k++) { const s = new THREE.Mesh(EEL_G, HIDE); const r = 0.62 - k * 0.09; s.scale.set(r, r * 0.85, r * 1.5); g.add(s); segs.push(s); }
+  for (const sx of [-1, 1]) { const e = glow(0xd8fff2, 0.55); e.position.set(sx * 0.32, 0.25, 0.55); segs[0].add(e); }
+  scene.add(g); return { g, segs, pos: new V3(), vel: new V3(), alive: true, t: Math.random() * 6, hold: 0 };
+}
+function spawnEel(from) {
+  let e = E6.eels.find(o => !o.alive && !o.g.visible); if (!e) { if (E6.eels.length >= 46) return null; e = makeEel(); E6.eels.push(e); }
+  e.alive = true; e.g.visible = true; e.pos.copy(from); e.vel.set(0, 0, 0); e.hold = 0; e.dead = 0; return e;
+}
+function killEel(e) { if (!e.alive) return; e.alive = false; e.dead = 0; E6.kills++; puff(e.pos, true); }
+function rideStep(dt) { // (instead of walking: he steers his dragon through the water, standing on the purple head)
+  const D = DRAGON; let ix = 0, iz = 0;
+  if (!busy()) { if (keys.has("w") || keys.has("arrowup")) iz += 1; if (keys.has("s") || keys.has("arrowdown")) iz -= 1; if (keys.has("d")) ix += 1; if (keys.has("a")) ix -= 1; if (keys.has("arrowleft")) camYaw += 1.9 * dt; if (keys.has("arrowright")) camYaw -= 1.9 * dt; ix += joy.x; iz -= joy.y; }
+  const move = new V3(Math.sin(camYaw), 0, Math.cos(camYaw)).multiplyScalar(iz).add(new V3(-Math.cos(camYaw), 0, Math.sin(camYaw)).multiplyScalar(ix));
+  const len = move.length(); D.moving = len > 0.12 && E6.stage === "eels";
+  if (D.moving) { move.divideScalar(Math.max(1, len)); D.pos.addScaledVector(move, 11 * dt); D.yaw = angleLerp(D.yaw, Math.atan2(move.x, move.z), dt * 2.2); }
+  const off = new V3(D.pos.x - SEA.x, 0, D.pos.z - SEA.z); if (off.length() > SEA.r - 12) { off.setLength(SEA.r - 12); D.pos.x = SEA.x + off.x; D.pos.z = SEA.z + off.z; }
+  const ph = D.heads.find(h => h.col === "purple"); P.pos.set(ph.pos.x, ph.pos.y + 1.9, ph.pos.z); P.vy = 0; P.moving = false; P.running = false; P.yaw = D.yaw;
+}
+function seaSwing() { // one swing, all the way around: forty feet (each half its own forty feet, once he has two)
+  if (P.cd > 0) return; P.cd = 0.45; P.spinCD = 1; P.spinAnim = 0.45; SFX.spin(true);
+  if (E6.knifeArm) { caption("THEY HAD MY *KNIFE ARM*", "#ff6b6b", 1.8); return; }
+  ringFx(P.pos, 40, HEX.green); if (S.halves) ringFx(P.pos, 40.5, HEX.blue); shakeT = .3;
+  let n = 0; for (const e of E6.eels) if (e.alive && distXZ(e.pos, P.pos) < 40 + (E6.stage === "under" ? 30 : 0)) { killEel(e); n++; }
+  if (E6.stage === "under" && S.halves && !E6.swung) { E6.swung = true; setNotes([["THE OTHER HALF · 1 SWING", "#e9ebee"]]); later(2.4, ep6Surface); }
+}
+function updateEp6(dt, t) {
+  if (!E6.stage || E6.stage === "done") return;
+  E6.t += dt; const T = E6.t, cue = (k, at, fn) => { if (T >= at && !E6.fired.has(k)) { E6.fired.add(k); fn(); } };
+  if (E6.stage === "tame") {
+    cue("t1", 0.4, () => playClip("ep6_01", "You told me to spare him. So now I have a three-headed dragon."));
+    cue("t2", 5.4, () => playClip("ep6_02", "Ten minutes earlier, he had one head."));
+    cue("t3", 8, () => { playClip("ep6_03", "I cut off two heads. The last one begged."); setNotes([["THE LAST HEAD BEGGED", "#e9ebee"]]); });
+    cue("t4", 11, () => { playClip("ep6_04", "So I put my knife down."); setNotes([["I SPARED HIM", CSS.green]]); });
+    cue("t5", 13.2, () => { playClip("ep6_05", "Open it.", "The old man"); setNotes([["THE OLD MAN · THIS WAS HIS TEST", "#e8c04a"]]); });
+    cue("t6", 14.4, () => { playClip("ep6_06", "You passed when the second head hit the floor.", "The old man"); card("PASSED", "", CSS.gold); });
+    cue("t7", 18, () => { playClip("ep6_07", "I'd been hiding a green collar since my second summon."); setNotes([["GREEN COLLAR · MY 2ND SUMMON", CSS.green]]); toast(`${PRESS} ${KEY.talk} by the last head: show him the collar.`, 5); });
+  }
+  if (E6.stage === "lore" && E6.cleo && E6.cleoWalk < 1) { // Cleo walks over
+    E6.cleoWalk = Math.min(1, E6.cleoWalk + dt / 3); const c = E6.cleo, to = new V3(P.pos.x + 3, 0, P.pos.z + 2.5), from = new V3(CAGE.x + 8, 0, CAGE.z + CAGE.hd - 4);
+    c.position.copy(from.lerp(to, smooth(E6.cleoWalk))); c.rotation.y = Math.atan2(P.pos.x - c.position.x, P.pos.z - c.position.z); walkAnim(c, t, E6.cleoWalk < 1, false, dt);
+  }
+  updateDragon6(dt, t);
+  if (room && room.kind === "sea") updateSea(dt, t);
+}
+function updateDragon6(dt, t) { // the dragon during episode 6 (in the cage, then swimming in the sea cave)
+  const D = DRAGON; if (!D || !D.g.visible) return;
+  const me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z), inSea = room && room.kind === "sea";
+  if (!E6.ride && !inSea) D.yaw = angleLerp(D.yaw, Math.atan2(P.pos.x - D.pos.x, P.pos.z - D.pos.z), dt * 1.5);
+  if (inSea && E6.pull) { const to = new V3(SEA.x - D.pos.x, 0, SEA.z - 60 - D.pos.z); if (to.length() > 1) { D.pos.addScaledVector(to.normalize(), 2.2 * dt); D.yaw = angleLerp(D.yaw, Math.atan2(to.x, to.z), dt * 2); } D.moving = true; }
+  D.g.position.copy(D.pos); D.g.rotation.y = D.yaw; D.shadow.visible = !inSea; D.shadow.position.set(D.pos.x, 0.06, D.pos.z);
+  if (D.moving) D.walk += dt * 7; D.legs.forEach((l, i) => { l.rotation.x = D.moving ? Math.sin(D.walk + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4 : l.rotation.x * 0.9; });
+  const fwd = new V3(Math.sin(D.yaw), 0, Math.cos(D.yaw)), right = new V3(fwd.z, 0, -fwd.x);
+  const purple = D.heads.find(h => h.col === "purple"), stumpOf = c => D.heads.find(h => h.col === c);
+  for (const h of D.heads) {
+    const B = dragonWorld(h.base);
+    if (!h.alive) {
+      const end = B.clone().addScaledVector(fwd, 4.2).addScaledVector(right, h.side * 1.6); end.y -= 2.6; h.endPos = end;
+      drawNeck(h, B, end, 2); h.head.visible = false; h.stump.visible = true; h.stump.position.copy(end); h.beam.visible = false; continue;
+    }
+    h.stump.visible = false; h.head.visible = true; if (h.grow < 1) h.grow = Math.min(1, h.grow + dt / 1.1);
+    const restW = dragonWorld(h.rest).add(new V3(Math.sin(t * 0.9 + h.side * 2) * 1.2, Math.sin(t * 1.3 + h.side) * 0.9, 0));
+    let want = restW, look = me, fast = 3, jaw = 0.12, breathe = null;
+    if (E6.stage === "tame" && h === purple && !E6.strapped) { // its chin on the ground in front of him; two snaps at the collar
+      const toD = new V3(D.pos.x - P.pos.x, 0, D.pos.z - P.pos.z).normalize(); want = P.pos.clone().addScaledVector(toD, 6.5); want.y = 1.5; look = new V3(P.pos.x, 1.2, P.pos.z); fast = 2; jaw = 0.05;
+      if (E6.snapT !== undefined && E6.snapT < 2.2) { E6.snapT += dt; const s = E6.snapT; if ((s > 0.25 && s < 0.6) || (s > 1.05 && s < 1.4)) { want = me.clone(); fast = 12; jaw = 0.8; if (!E6.snapShook) { E6.snapShook = true; shakeT = .25; SFX.growl(h.pos); } } else E6.snapShook = false; }
+    } else if (E6.breatheBlue && h !== stumpOf("blue")) { const e = stumpOf("blue").endPos || B; want = e.clone().addScaledVector(right, h.col === "green" ? -6 : 6); want.y += 6; look = e; jaw = 0.55; breathe = e; }
+    else if (E6.stage === "under" && E6.ut > 8.2) { // the heads come down into the water for him
+      const k = h.col === "green" ? -1 : h.col === "blue" ? 1 : 0; want = me.clone().addScaledVector(right, k * 9); want.y = Math.max(me.y + 6, -2); if (h.col === "blue" && E6.ut > 10.8) { want.y = me.y + 2; want.addScaledVector(right, 6); } look = h.col === "purple" && E6.ut > 14.2 ? new V3(me.x + 6, me.y, me.z) : me; jaw = h.col === "purple" && E6.ut > 14.2 && E6.ut < 17.5 ? 0.7 : 0.2; fast = 4;
+    } else if (inSea && E6.stage === "eels") { // they bite the eels that go for the light in their throats
+      const near = E6.eels.find(e => e.alive && e.pos.distanceTo(B) < 13);
+      if (near) { want = near.pos.clone(); want.y += 1; fast = 7; jaw = 0.75; if (h.pos.distanceTo(want) < 2.4) killEel(near); }
+    }
+    h.pos.lerp(want, 1 - Math.exp(-dt * fast));
+    drawNeck(h, B, h.pos, 7);
+    h.head.position.copy(h.pos); h.head.lookAt(look); h.head.scale.setScalar(1.15 * (0.3 + 0.7 * smooth(h.grow)));
+    h.jaw.rotation.x += (jaw - h.jaw.rotation.x) * Math.min(1, dt * 10);
+    h.beam.visible = !!breathe;
+    if (breathe) { const from = h.pos.clone().add(new V3(0, -0.8, 0)), d = breathe.clone().sub(from), len = d.length(); h.beam.position.copy(from).addScaledVector(d, 0.5); h.beam.quaternion.setFromUnitVectors(UP, d.normalize()); h.beam.scale.set(1, len, 1); }
+  }
+  if (E6.leash && E6.leash.visible) { const g = D.heads.find(h => h.col === "green"), a = new V3(), b = new V3(); (g.collarMesh || g.head).getWorldPosition(a); player.userData.handL.getWorldPosition(b); const pos = E6.leash.geometry.attributes.position; pos.setXYZ(0, a.x, a.y, a.z); pos.setXYZ(1, b.x, b.y, b.z); pos.needsUpdate = true; }
+  if (E6.cleoRide && E6.cleo) { const ph = D.heads.find(h => h.col === "purple"); E6.cleo.position.set(ph.pos.x + 1.6, ph.pos.y + 1.9, ph.pos.z); E6.cleo.rotation.y = D.yaw; }
+  if (!inSea) { showPlace.pos.set(purple.pos.x, 0, purple.pos.z); const gs = stumpOf("green"); if (gs.endPos) strapPlace.pos.set(gs.endPos.x, 0, gs.endPos.z); }
+  if (E6.greenLine > 0) { E6.greenLine = Math.max(0, E6.greenLine - dt * 0.25); RIM.color.lerp(new THREE.Color(HEX.green), E6.greenLine * 0.6); }
+}
+function updateSea(dt, t) {
+  const D = DRAGON, me = new V3(P.pos.x, P.pos.y + 1.6, P.pos.z);
+  if (E6.gateOpen) world.seaGate.position.y = Math.min(62, world.seaGate.position.y + dt * 10);
+  if (E6.waterY !== world.seaWater.position.y) world.seaWater.position.y += (E6.waterY - world.seaWater.position.y) * Math.min(1, dt * 0.8);
+  if (E6.spawning && E6.stage === "eels") { E6.spawnT = (E6.spawnT || 0) - dt; if (E6.spawnT <= 0 && E6.eels.filter(e => e.alive).length < 28) { E6.spawnT = 0.35; spawnEel(new V3(SEA.x + rand(-16, 16), -0.3, SEA.z - 78)); } }
+  for (const e of E6.eels) {
+    if (!e.alive) { if (e.g.visible) { e.dead += dt; e.pos.y -= dt * 3; e.g.position.copy(e.pos); if (e.dead > 1.6) e.g.visible = false; } continue; }
+    e.t += dt;
+    let goal;
+    if (E6.stage === "under") { // coiled round him, or after the blue light, or drifting
+      if (e.hold) goal = me.clone().add(new V3(Math.cos(e.t * 2 + e.hold) * 1.1, Math.sin(e.t * 3 + e.hold) * 1.2 - 0.4, Math.sin(e.t * 2 + e.hold) * 1.1));
+      else if (E6.ut > 10.8 && e.lured) { const b = D.heads.find(h => h.col === "blue"); goal = b.pos.clone().add(new V3(Math.cos(e.t * 3 + e.lured) * 2.4, Math.sin(e.t * 2) * 1.5, Math.sin(e.t * 3 + e.lured) * 2.4)); }
+      else goal = me.clone().add(new V3(Math.cos(e.t * 0.7 + e.seed) * 9, Math.sin(e.t + e.seed) * 3, Math.sin(e.t * 0.7 + e.seed) * 9));
+    } else { const throat = D.heads.reduce((a, h) => !a || h.pos.distanceTo(e.pos) < a.distanceTo(e.pos) ? h.pos : a, null); goal = new V3(throat ? throat.x : D.pos.x, -0.3, throat ? throat.z : D.pos.z); }
+    const to = goal.clone().sub(e.pos), d = to.length(), sp = E6.stage === "under" ? (e.hold ? 10 : 5) : 7;
+    if (d > 0.05) e.pos.addScaledVector(to.normalize(), Math.min(d, sp * dt));
+    const dir = e.vel.lerp(to.lengthSq() > 0 ? to.normalize() : e.vel, Math.min(1, dt * 4)).clone(); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize();
+    e.g.position.copy(e.pos); e.g.lookAt(e.pos.clone().add(dir));
+    e.segs.forEach((s, k) => { s.position.set(Math.sin(e.t * 9 - k * 0.9) * 0.35 * (k / 4), 0, -k * 0.95); });
+  }
+  if (E6.stage === "eels" && (E6.kills >= 24 || T6() > 40)) dragUnder();
+  if (E6.stage === "under") updateUnder(dt);
+}
+const T6 = () => E6.t - (E6.eelsAt || E6.t);
+function dragUnder() { // "My arm and legs are blue. All of them dragged me under."
+  E6.stage = "under"; E6.ut = 0; E6.ride = false; E6.air = 59; E6.knifeArm = true; E6.swung = false; S.sparks.green = Math.max(0, S.sparks.green);
+  playClip("ep6_37", "My arm and legs are blue. All of them dragged me under."); setNotes([["ALL OF THEM · AT ONCE", "#ff6b6b"]]); shakeT = .5;
+  P.pos.set(DRAGON.pos.x + 4, -14, DRAGON.pos.z + 4); P.vy = 0; camPitch = 0.12; snapCamera(); room.under = true;
+  let k = 0; for (const e of E6.eels) if (e.alive) { e.hold = k < 5 ? 1 + k : 0; e.lured = k >= 5 && k % 2 ? 1 + k : 0; e.seed = k * 1.7; e.pos.set(P.pos.x + rand(-8, 8), P.pos.y + rand(-3, 3), P.pos.z + rand(-8, 8)); k++; }
+  while (k < 18) { const e = spawnEel(new V3(P.pos.x + rand(-10, 10), P.pos.y + rand(-4, 4), P.pos.z + rand(-10, 10))); if (!e) break; e.hold = k < 5 ? 1 + k : 0; e.lured = k >= 5 && k % 2 ? 1 + k : 0; e.seed = k * 1.7; k++; }
+  if (!E6.shieldMesh) { E6.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(4.2, 20, 14), new THREE.MeshBasicMaterial({ color: HEX.green, transparent: true, opacity: 0.18, depthWrite: false })); scene.add(E6.shieldMesh); }
+  if (!E6.cloud) { E6.cloud = glow(HEX.purple, 16); scene.add(E6.cloud); }
+  E6.shieldMesh.visible = false; E6.cloud.visible = false;
+}
+function updateUnder(dt) {
+  E6.ut += dt; const U = E6.ut, uc = (k, at, fn) => { if (U >= at && !E6.fired.has(k)) { E6.fired.add(k); fn(); } };
+  P.vy = 0; P.hurtCD = Math.max(P.hurtCD, 0.3); E6.air = Math.max(0, E6.air - dt);
+  const air = `AIR 0:${String(Math.ceil(E6.air)).padStart(2, "0")}`, keep = E5.notes.slice(1); E5.notes = [[air, E6.air <= 15 ? "#ff6b6b" : "#ffffff"], ...keep];
+  E6.shieldMesh.position.copy(P.pos).add(new V3(0, 1.4, 0));
+  uc("u1", 4.0, () => { playClip("ep6_38", "One minute of air. They had my knife arm. I couldn't swing."); E5.notes = [[air, "#fff"], ["THEY HAD MY KNIFE ARM", "#ff6b6b"]]; });
+  uc("u2", 8.4, () => { playClip("ep6_39", "The green head put a shield around me."); E6.shieldMesh.visible = true; E5.notes = [[air, "#fff"], ["MY DRAGON CAME DOWN FOR ME", "#e9ebee"], ["GREEN HEAD · A SHIELD · NOT AIR", CSS.green]]; for (const e of E6.eels) if (e.hold > 1) e.hold = 0; });
+  uc("u3", 11.0, () => { playClip("ep6_40", "The blue head lit up, and half of them chased him instead."); E5.notes = [[air, "#fff"], ["BLUE HEAD · LIGHTS UP · THEY CHASE IT", CSS.blue]]; const b = DRAGON.heads.find(h => h.col === "blue"); if (!E6.blueLight) { E6.blueLight = glow(HEX.blue, 14); b.head.add(E6.blueLight); } E6.blueLight.visible = true; });
+  uc("u4", 14.4, () => { playClip("ep6_41", "The purple head poisoned that one pocket of water. Every eel in it died."); E5.notes = [[air, "#fff"], ["PURPLE HEAD · POISONS ONE POCKET", CSS.purple]]; E6.cloud.visible = true; E6.cloud.position.copy(P.pos).add(new V3(8, 1, 0)); });
+  uc("u5", 17.6, () => { for (const e of E6.eels) if (e.alive && !e.hold) killEel(e); E6.cloud.visible = false; });
+  uc("u6", 19.2, () => { playClip("ep6_42", "Dead eels dropped sparks. Three greens sank past my face."); E5.notes = [[air, "#fff"], ["DEAD EELS DROP SPARKS", "#e9ebee"], ["ONE EEL STILL HAS MY KNIFE ARM", "#ff6b6b"]]; give("green", 3); picked("+3 GREEN", CSS.green); SFX.spark("green"); });
+  uc("u7", 23.4, () => { playClip("ep6_43", "Three sparks. One summon."); E5.notes = [[air, "#fff"], ["3 SPARKS = 1 SUMMON", "#e9ebee"]]; toast(`${PRESS} ${KEY.summon}: summon right here.`, 4); });
+  if (E6.air <= 0 && !E6.swung) { // blacked out: back to the shield, and try again
+    caption("BLACKED *OUT*", CSS.blue, 2); E6.air = 30; E6.ut = 8.5; ["u7"].forEach(k => E6.fired.delete(k)); toast("Everything went black. The green head's shield held. Thirty seconds of air.", 4);
+  }
+}
+function ep6SecondGauntlet() { // "Blue. A second gauntlet for my left hand. My knife is two halves."
+  playClip("ep6_44", "Blue. A second gauntlet for my left hand."); E5.notes = [E5.notes[0], ["A SECOND GAUNTLET · LEFT HAND", CSS.blue]];
+  later(3.6, () => { playClip("ep6_45", "My knife is two halves. Each half gets its own forty feet. One swing. Both hands."); S.halves = true; E6.knifeArm = false; for (const e of E6.eels) e.hold = 0; E5.notes = [E5.notes[0], ["MY KNIFE IS 2 HALVES", "#e9ebee"]]; });
+  later(5.4, () => { E5.notes = [E5.notes[0], ["40 FEET EACH", CSS.blue]]; toast(`One swing, both hands: ${PRESS} ${KEY.spin}.`, 4); });
+}
+function ep6Surface() { // back up on the purple head; three blues in sixteen; the tide goes out
+  E6.stage = "tide"; room.under = false; E6.shieldMesh.visible = false; if (E6.blueLight) E6.blueLight.visible = false; E6.ride = true; E6.spawning = false;
+  for (const e of E6.eels) if (e.alive) killEel(e);
+  E5.notes = []; camPitch = 0.24;
+  later(0.6, () => playClip("ep6_46", "Three blues in sixteen tries."));
+  later(3.2, () => { playClip("ep6_47", "Then the tide went out. Far out. Something purple moved under the water."); setNotes([["THE TIDE WENT OUT", "#e9ebee"]]); E6.waterY = -3; });
+  later(6.4, () => { setNotes([["SOMETHING PURPLE · FAR OUT", CSS.purple]]); E6.purpleGlow.visible = true; camYaw = Math.atan2(E6.purpleGlow.position.x - P.pos.x, E6.purpleGlow.position.z - P.pos.z); });
+  later(9.6, () => playClip("ep6_48", "That's what sinks the ships.", "The old man"));
+  later(11.8, () => { playClip("ep6_49", "Nobody goes out there. Not even your mother.", "The old man"); setNotes([["NOBODY GOES OUT THERE", "#ff6b6b"]]); });
+  later(15, () => { playClip("ep6_50", "My dragon pulled for it. I held the chain. The other nine backed away."); E6.pull = true; setNotes([["9 OF THE 10 BACKED AWAY", "#ff6b6b"]]); world.seaCrowd.forEach((f, i) => { if (i !== 4) f.position.z += 3; }); });
+  later(20.6, () => playClip("ep6_51", "Cleo, no!", "The old man"));
+  later(21.8, () => { const c = E6.cleo; c.visible = true; const ph = DRAGON.heads.find(h => h.col === "purple"); c.position.set(ph.pos.x + 1.6, ph.pos.y + 1.9, ph.pos.z); E6.cleoRide = true; playClip("ep6_52", "I'll go with him.", "Cleo"); setNotes([["CLEO · THEY TOOK HER BROTHER", "#f28fae"]]); });
+  later(23.4, () => playClip("ep6_53", "I'd only just learned her name."));
+  later(25.8, () => { playClip("ep6_54", "Ride out with Cleo, and that's my first purple spark. Nobody who went came back."); setNotes([["A · RIDE OUT WITH CLEO", "#e9ebee"], ["MY FIRST PURPLE SPARK", CSS.purple]]); });
+  later(31.4, () => { playClip("ep6_55", "Hold him back, and I obey my teacher. The slow way to my parents."); setNotes([["B · HOLD HIM BACK", "#e9ebee"], ["OBEY MY TEACHER", "#e9ebee"]]); });
+  later(36.4, () => { playClip("ep6_56", "Do I ride out or hold him back? Comment A or B."); setNotes([]); voteCard6(); });
+}
+function voteCard6() {
+  menuOpen = true; menuKind = "vote6";
+  $("menu").innerHTML = `<div class="box sheet" role="dialog" aria-label="Vote"><h2>Do I ride out or hold him back?</h2>
+    <div class="pausebtns"><button class="btn" data-vote6="a">A: Ride out with Cleo. My 1st purple spark. Nobody came back.</button>
+    <button class="btn" data-vote6="b">B: Hold him back. Obey my teacher. The slow way.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said A.</p></div>`;
+  $("menu").hidden = false; clearTimeout(E6.voteT); E6.voteT = setTimeout(() => castVote6("a"), 14000);
+}
+function castVote6(v) {
+  clearTimeout(E6.voteT); if (menuKind === "vote6") closeMenu();
+  if (E6.stage === "done") return; if (v === "b") toast("The comments said A: ride out.", 3);
+  E6.stage = "done"; later(1.2, leaveSea);
+}
+function leaveSea() { // (episode 7 picks up here: for now, back up by the lighthouse)
+  E6.ride = false; E6.pull = false; E6.cleoRide = false; if (E6.leash) E6.leash.visible = false; if (E6.cleo) E6.cleo.visible = false; if (DRAGON) showDragon(false); E5.notes = []; E5.hud = false;
+  room = null; P.pos.set(LIGHTHOUSE.x + 6, 0, LIGHTHOUSE.z + 8); P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; snapCamera(); SFX.mood("calm");
+  setQuest(9); endCard();
+}
+function seaHint() {
+  if (E6.stage === "eels") return `Ride with WASD. Swing all the way around (${KEY.spin}): forty feet. ${E6.kills} of 200.`;
+  if (E6.stage === "under") return E6.knifeArm ? (S.sparks.green >= 3 ? `Three greens. ${PRESS} ${KEY.summon}: summon right here.` : "They have my knife arm. Hold on.") : `One swing, both hands: ${PRESS} ${KEY.spin}.`;
+  if (E6.stage === "tide") return "Something purple moved under the water, far out.";
+  return "The sea gate. Two hundred eels.";
+}
+function resumeEp6() { // a saved game in the middle of episode 6 starts again in the cage, the last head begging
+  if (!E5.built) { buildCage(); DRAGON = makeDragon(); E5.built = true; }
+  clearKnives(); room = { kind: "cage", from: holeSpot.pos.clone(), t: 0 }; showDragon(true);
+  const D = DRAGON; D.pos.set(CAGE.x, 0, CAGE.z - 4); D.yaw = 0; D.heads.forEach(h => { h.alive = h.col === "purple"; h.grow = 1; h.strike = 0; h.lure = null; h.pos.copy(dragonWorld(h.rest)); if (h.collarMesh) h.collarMesh.visible = false; });
+  P.pos.set(CAGE.x, 0, CAGE.z + 24); P.vy = 0; P.yaw = Math.PI; camYaw = Math.PI; camPitch = 0.2; snapCamera(); E5.lit = new Set(["green", "blue", "purple"]); E5.notes = [];
+  Object.assign(E6, { collarShown: false, chinDown: false, strapped: false, snapT: undefined, breatheBlue: false, greenLine: 0, ride: false, pull: false, cleoRide: false, kills: 0, swung: false, gateOpen: false, spawning: false, eelsAt: undefined });
+  S.collar = true; S.halves = false; showGear(); startEp6();
 }
 function titleScreen() {
   const saved = load();
@@ -4046,7 +4363,7 @@ function endCard() {
   screenOpen = true; $("cap").style.opacity = 0; capTimer = 0; $("toast").hidden = true; toastTimer = 0; SFX.end();
   $("boot").innerHTML = `<h1>To be <span>continued</span></h1>
     <p class="lines">A purple is one in a hundred thousand. I was looking at ten. Nobody alive has ever seen a gold. Ten purples and a gold. And my parents are still in a cell.</p>
-    <p>${S.quest >= 8 ? "Do I spare him or end him? The comments said spare him. Next: he's mine. Cleo, the sea gate, and two hundred eels." : "Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon."}</p>
+    <p>${S.quest >= 9 ? "Do I ride out or hold him back? The comments said ride out. Next: behind the lighthouse, three blue monsters guard a shed. Cleo, Trinity, and my first purple." : S.quest >= 8 ? "Do I spare him or end him? The comments said spare him. Next: he's mine. Cleo, the sea gate, and two hundred eels." : "Do I trust him or run? The comments said trust him. Next, Geoffrey wakes up in a cage with a three-headed dragon."}</p>
     <p>${S.summons} summons, ${S.kills} monsters, ${S.items.filter(n => GEAR[n]).length} pieces of gear.</p>
     <div class="row"><button class="btn" id="keep">Keep exploring</button><button class="btn alt" id="again">Play again</button><a class="btn alt" href="https://www.instagram.com/rarityadventures/" target="_blank" rel="noopener">Watch the show</a></div>`;
   $("screen").hidden = false;
@@ -4107,6 +4424,9 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     ep5: () => ({ lures: E5.lures, stage: E5.stage, phase: E5.phase, heads: DRAGON ? DRAGON.heads.map(h => h.alive) : [], junk: E5.junk, greaves: E5.greaves, climb: !!E5.climb, hang: !!E5.hang, regrow: !!E5.regrow, room: room && room.kind, notes: E5.notes.map(n => n[0]), hud: !$("heads").hidden }),
     headPos: () => DRAGON ? DRAGON.heads.map(h => ({ col: h.col, x: +h.pos.x.toFixed(1), y: +h.pos.y.toFixed(1), z: +h.pos.z.toFixed(1), alive: h.alive })) : [],
     dragonPos: () => DRAGON ? { x: DRAGON.pos.x, z: DRAGON.pos.z } : null,
+    ep6: () => ({ stage: E6.stage, kills: E6.kills, air: +E6.air.toFixed(1), halves: !!S.halves, knifeArm: E6.knifeArm, ride: E6.ride, room: room && room.kind, under: !!(room && room.under), heads: DRAGON ? DRAGON.heads.map(h => h.alive) : [], collarOn: !!(DRAGON && DRAGON.heads[0].collarMesh && DRAGON.heads[0].collarMesh.visible), cleo: !!(E6.cleo && E6.cleo.visible), notes: E5.notes.map(n => n[0]), near: near && near.verb }),
+    toEp6: () => { closeMenu(); timers.length = 0; S.quest = 8; resumeEp6(); },
+    eelsLeft: () => E6.eels.filter(e => e.alive).length,
     toCage: () => { S.quest = 6; closeMenu(); timers.length = 0; startEp5(); },
     ep2open: () => ({ on: E2.on, t: +E2.t.toFixed(1), count: +E2.count.toFixed(1), hidden: E2.hidden, out: E2.out, knife: S.knife, collar: G.collar.visible, report: $("report").classList.contains("on"), guards: E2.guards ? E2.guards.filter(e => e.g.visible).length : 0, sword: sterlingSword.visible }),
     ep1: () => ({ stage: S.ep1, knife: S.knife, dur: S.dur, beam: world.eventBeam.visible, boss: !!(E1.boss && E1.boss.alive), turn: E1.turn, pin: !!E1.pin, collar: G.collar.visible, ash: !!(world.ashHeap && world.ashHeap.visible), bossHp: E1.boss ? E1.boss.hp : null }),
