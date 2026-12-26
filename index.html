@@ -207,17 +207,20 @@
   #game.talking .toast { visibility: hidden; }
   [hidden] { display: none !important; }
   @media (max-width: 600px) { /* phones: the top of the screen belongs to the HUD, so the cards and counters sit lower */
-    .card { top: 25%; } .meter, .count { top: 35%; } .boss { top: 34%; }
+    .card { top: 26%; } .meter, .count { top: 35%; } .boss { top: 34%; }
+    .heads { top: calc(19% + var(--top)); } /* (the show's labels and counters sit under the HUD, not on it) */
   }
   @media (pointer: coarse) {
     #mute { right: auto; left: calc(12px + env(safe-area-inset-left, 0px)); } #pause { right: auto; left: calc(58px + env(safe-area-inset-left, 0px)); }
     .cap { top: 45%; }
     .toast { top: 57%; bottom: auto; font-size: 14px; }
+    .dialog { bottom: calc(250px + var(--bottom)); } /* (above the buttons: they still work while someone talks) */
   }
   @media (pointer: coarse) and (orientation: landscape) {
     .tl { max-width: 40vw; }
     .card { top: calc(14px + var(--top)); } .meter, .count { top: calc(84px + var(--top)); }
     .toast { top: auto; bottom: calc(14px + var(--bottom)); max-width: max(220px, calc(100vw - 520px)); }
+    .dialog { bottom: calc(14px + var(--bottom)); width: max(240px, calc(100vw - 520px)); }
   }
   @media (prefers-reduced-motion: reduce) { .rung { transition: none; } }
 </style>
@@ -286,7 +289,7 @@ if (!window.THREE) { $("boot").innerHTML = `<p class="err">Couldn't load the 3D 
 const V3 = THREE.Vector3;
 const TOUCH = matchMedia("(pointer: coarse)").matches;
 const PRESS = TOUCH ? "Tap" : "Press";
-const KEY = TOUCH ? { knife: "Knife", spin: "Spin", summon: "Summon", junk: "Junk", cloak: "Cloak", talk: "Talk", gold: "Gold" }
+const KEY = TOUCH ? { knife: "Knife", spin: "Spin", summon: "Summon", junk: "Junk", cloak: "Cloak", talk: "the gold button", gold: "Gold" } // (on a phone the gold button shows what it does: Talk, Rope it, Pick it up)
                   : { knife: "F", spin: "R", summon: "B", junk: "G", cloak: "C", talk: "E", gold: "Q" };
 const CSS = { grey: "#c3cad2", green: "#3cf07c", blue: "#4aa8ff", purple: "#b46cff", gold: "#ffd24d" };
 const HEX = { grey: 0xc3cad2, green: 0x3cf07c, blue: 0x4aa8ff, purple: 0xb46cff, gold: 0xffd24d, ink: 0x0b0d10, lantern: 0xfff0d0 };
@@ -390,7 +393,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 700);
 // the show's world: misty neutral greys by day, a deep blue-grey at night, one glowing colour at a time
 const FOG = { day: new THREE.Color(0xc2c4c7), night: new THREE.Color(0x34415f), pit: new THREE.Color(0x17181b),
-  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28), sea: new THREE.Color(0x1d2a33), under: new THREE.Color(0x0d4651), shore: new THREE.Color(0xb3b7bc), rough: new THREE.Color(0x4b525c), black: new THREE.Color(0x05070a), ocean: new THREE.Color(0x7c848e), ship: new THREE.Color(0x6f7782), gold: new THREE.Color(0xd9b84a), moon: new THREE.Color(0xb4b2c4), cell: new THREE.Color(0x6a6e75), goldcell: new THREE.Color(0xb39f66) };
+  sink: new THREE.Color(0x20232c), mother: new THREE.Color(0x0f1a2c), visit: new THREE.Color(0x26282d), house: new THREE.Color(0x2a2a2d), prologue: new THREE.Color(0x2b1d40), cage: new THREE.Color(0x1b1f28), sea: new THREE.Color(0x1d2a33), under: new THREE.Color(0x0d4651), shore: new THREE.Color(0xb3b7bc), rough: new THREE.Color(0x4b525c), black: new THREE.Color(0x05070a), ocean: new THREE.Color(0x7c848e), ship: new THREE.Color(0x6f7782), gold: new THREE.Color(0xd9b84a), moon: new THREE.Color(0xb4b2c4), cell: new THREE.Color(0x6a6e75), goldcell: new THREE.Color(0xb39f66), deep: new THREE.Color(0x21182c), deepgold: new THREE.Color(0x5a4622) };
 scene.fog = new THREE.Fog(FOG.day.clone(), 16, 160);
 scene.background = scene.fog.color;
 const hemi = new THREE.HemisphereLight(0xf2f4f6, 0x55585e, 0.95); scene.add(hemi);
@@ -1350,19 +1353,52 @@ function house(x, z, rot, w = 8, d = 7, sign) {
 })();
 
 // ---------------- the rooms, built far away from the world ----------------
-(function visitRoom() {
-  const g = new THREE.Group(); g.position.set(VISIT.x, 0, VISIT.z); scene.add(g);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), lam(0x45484d)); floor.rotation.x = -Math.PI / 2; g.add(floor);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), lam(0x2e3136)); back.position.set(0, 4, -6); g.add(back);
-  const table = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.2), lam(0x8a8d92)); table.position.set(-2.6, 1.1, -3.4); g.add(table);
-  const barM = lam(0x5a6270);
-  for (let i = 0; i < 17; i++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5, 6), barM); bar.position.set(-4.8 + i * 0.6, 2.5, -1.6); g.add(bar); }
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(10, 0.15, 0.15), barM); rail.position.set(0, 5, -1.6); g.add(rail);
-  const dad = figure({ flatcap: true }); dad.position.set(0, 0, -3); g.add(dad);
-  for (const [x, z] of [[-3.2, -3.6], [-4.4, -4.1], [-5.6, -4.5]]) { const p = figure(); p.position.set(x, 0, z); p.rotation.y = 0.5; g.add(p); }
+(function visitRoom() { // episode 2: a hall of long grey tables behind tall poles. Everyone in here can do what Geoffrey did, so they summon for the governor
+  const g = new THREE.Group(); g.position.set(VISIT.x, 0, VISIT.z); scene.add(g); world.visitG = g;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 14), lam(0x45484d)); floor.rotation.x = -Math.PI / 2; g.add(floor);
+  const hall = new THREE.Mesh(new THREE.PlaneGeometry(34, 20), lam(0x3b3e43)); hall.rotation.x = -Math.PI / 2; hall.position.set(0, 0.01, -11.6); g.add(hall);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(34, 11), lam(0x2a2d32)); back.position.set(0, 5.5, -21); g.add(back);
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), lam(0x34373c)); side.position.set(9.6, 4.5, 2.9); side.rotation.y = -Math.PI / 2; g.add(side); // the visitors' end, with the way out
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 3.7), basic(0xf4f5f6)); door.position.set(9.55, 1.85, 2.6); door.rotation.y = -Math.PI / 2; g.add(door); // a doorway of white light
+  const doorGlow = glow(0xffffff, 7); doorGlow.position.set(9.2, 2, 2.6); g.add(doorGlow);
+  const barM = lam(0x5a6270), poleG = cap(0.075, 7.2); // tall round-ended poles, all the way across
+  for (let i = 0; i < 31; i++) { const bar = new THREE.Mesh(poleG, barM); bar.position.set(-9 + i * 0.6, 3.6, -1.6); g.add(bar); }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.15, 0.15), barM); rail.position.set(0, 6.9, -1.6); g.add(rail);
+  const tableM = lam(0x8a8d92), legG = new THREE.BoxGeometry(0.12, 1.05, 0.12);
+  const table = (x, z, w) => { const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 1.2), tableM); top.position.set(x, 1.1, z); g.add(top);
+    for (const [lx, lz] of [[-w / 2 + 0.2, -0.45], [w / 2 - 0.2, -0.45], [-w / 2 + 0.2, 0.45], [w / 2 - 0.2, 0.45]]) { const l = new THREE.Mesh(legG, tableM); l.position.set(x + lx, 0.52, z + lz); g.add(l); } };
+  table(0.9, -3.8, 2.4); // Dad's, right behind the poles
+  world.visitTables = [[-6.5, -6.6], [6.5, -6.6], [-6.5, -11.4], [6.5, -11.4], [0, -15.6], [-11.5, -15.6], [11.5, -15.6]];
+  world.visitTables.forEach(([x, z]) => table(x, z, 5));
+  world.visitCrowd = [];
+  world.visitTables.forEach(([x, z], k) => { for (const [dx, dz] of [[-1.2, 0.95], [1.4, -0.95]]) { // the prisoners at their tables
+    const p = figure({ cheap: true, flatcap: (k + dx) % 3 === 0 }); p.position.set(x + dx, 0, z + dz); p.rotation.y = dz > 0 ? Math.PI : 0; p.userData.face = p.rotation.y; g.add(p); world.visitCrowd.push(p); } });
+  const dad = figure({ flatcap: true, scarf: true }); dad.position.set(0, 0, -3); g.add(dad); if (dad.userData.scarfG) dad.userData.scarfG.visible = false; // (his son has the scarf now)
+  world.visitDad = dad;
+  for (const [x, z] of [[-3.2, -3.6], [-4.4, -4.1], [-5.6, -4.5]]) { const p = figure({ cheap: true }); p.position.set(x, 0, z); p.rotation.y = 0.5; p.userData.face = 0.5; g.add(p); world.visitCrowd.push(p); }
   const official = figure({ armor: true, scale: 1.08 }); official.position.set(3.4, 0, -3.4); official.rotation.y = -0.6; g.add(official); holdSpear(official, "R"); walkAnim(official, 0, false, false, 0);
-  const lantern = glow(HEX.lantern, 5); lantern.position.set(3.9, 1.6, -3); g.add(lantern);
+  for (const [x, z] of [[-6.5, -6.6], [6.5, -6.6], [-6.5, -11.4], [6.5, -11.4]]) { // lanterns hanging on long cords
+    const l = glow(HEX.lantern, 3.4); l.position.set(x, 4.3, z); g.add(l);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 5, 4), lam(0x1d1f23)); cord.position.set(x, 6.9, z); g.add(cord); }
+  // the summons going off at the tables: a pillar of light, and a ring on the floor when it's a colour
+  world.visitPillars = [0, 1, 2, 3, 4, 5].map(() => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 10, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.78, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); ring.rotation.x = -Math.PI / 2;
+    m.visible = ring.visible = false; g.add(m, ring); return { m, ring, t: 0, dur: 1 }; });
+  world.visitHelm = new THREE.Group(); { const hm = basic(HEX.green), dome = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.7), hm), visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.1), basic(0x11331c));
+    visor.position.set(0, 0.06, 0.22); world.visitHelm.add(dome, visor, glow(HEX.green, 1.6)); } world.visitHelm.position.set(-6.0, 1.2, -6.6); world.visitHelm.visible = false; g.add(world.visitHelm); // a green knight's helmet, on the table
+  world.dadPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 16, 12, 1, true), new THREE.MeshBasicMaterial({ color: HEX.purple, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  world.dadPillar.position.set(0.9, 8, -3.8); world.dadPillar.visible = false; g.add(world.dadPillar);
   world.dadGlow = glow(HEX.purple, 30); world.dadGlow.position.set(0, 2, -2.6); world.dadGlow.visible = false; g.add(world.dadGlow);
+  // the hole by the door, where the greys go: square, with a raised rim of beams
+  const holeM = basic(0x050506), hole = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), holeM); hole.rotation.x = -Math.PI / 2; hole.position.set(5.4, 0.03, 3.9); g.add(hole);
+  for (const [x, z, w, d] of [[5.4, 3.0, 2.1, 0.22], [5.4, 4.8, 2.1, 0.22], [4.5, 3.9, 0.22, 1.6], [6.3, 3.9, 0.22, 1.6]]) { const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.26, d), lam(0x6b6257)); beam.position.set(x, 0.13, z); g.add(beam); }
+  world.visitJunk = [lam(0x8c9198), lam(0x9aa0a8)].map((m, i) => { const j = new THREE.Mesh(i ? new THREE.CylinderGeometry(0.24, 0.18, 0.4, 10) : new THREE.CylinderGeometry(0.3, 0.3, 0.06, 14), m); j.visible = false; g.add(j); return j; }); // a pan and a bucket
+  // the line out: three people ahead of him, the guard who searches everyone, and Sterling, who waited
+  world.visitQueue = [3.2, 4.8, 6.4].map(x => { const p = figure({ cheap: true }); p.position.set(x, 0, 2.0); p.rotation.y = Math.PI / 2; g.add(p); return p; });
+  const doorGuard = figure({ armor: true, scale: 1.08, cheap: true }); doorGuard.position.set(8.4, 0, 1.3); doorGuard.rotation.y = -Math.PI / 2 + 0.3; holdSpear(doorGuard, "R"); g.add(doorGuard);
+  world.visitSterling = figure({ hair: true, cape: 0xeceef0, cheap: true }); world.visitSterling.position.set(8.3, 0, 4.1); world.visitSterling.rotation.y = -Math.PI / 2 - 0.4; holdBow(world.visitSterling, "L"); g.add(world.visitSterling);
+  world.inchGlow = glow(HEX.green, 1.25); world.inchGlow.position.set(0, 1.75, -0.16); world.inchGlow.visible = false; // one inch of green, down his back (it goes on him in updateVisit: he isn't built yet)
 })();
 (function pitRoom() {
   const g = new THREE.Group(); g.position.set(PIT.x, 0, PIT.z); scene.add(g);
@@ -1572,7 +1608,7 @@ function dialog(lines, done) { dq = { lines, i: 0, done }; showLine(); }
 function stopLineClip() { if (dq && dq.clip) { try { dq.clip.pause(); } catch (e) {} dq.clip = null; } }
 function showLine() {
   const [who, text, f3, f4] = dq.lines[dq.i], clip = typeof f3 === "string" ? f3 : f4, fx = typeof f3 === "function" ? f3 : null; // [who, text, effect?, show clip?]
-  $("who").textContent = who || "Geoffrey"; $("line").textContent = text; dq.t = dq.est = 1.6 + text.length / 13; $("dialog").hidden = false; $("prompt").hidden = $("tbTalk").hidden = true;
+  $("who").textContent = who || "Geoffrey"; $("line").textContent = text; dq.t = dq.est = 1.6 + text.length / 13; $("dialog").hidden = false; $("prompt").hidden = $("tbTalk").hidden = true; $("toast").hidden = true; toastTimer = 0; // (one box of words at a time)
   $("game").classList.add("talking");
   stopLineClip();
   if (fx) fx();
@@ -1963,7 +1999,7 @@ const snow = (() => {
   pts.frustumCulled = false; scene.add(pts); return { pts, pos, v, n };
 })();
 function updateSnow(dt, t) {
-  snow.pts.visible = !room && !E1.flash; if (room) return;
+  snow.pts.visible = !room && !E1.flash && !COLD2.on && !COLD3.on && !COLD4A.on && !COLD4B.on; if (room) return;
   const c = camera.position, a = snow.pos, wrap = (v, o, h) => o + ((((v - o + h) % (2 * h)) + 2 * h) % (2 * h)) - h;
   for (let i = 0; i < snow.n; i++) {
     a[i * 3 + 1] -= snow.v[i] * dt; a[i * 3] += Math.sin(t * 0.6 + i) * 0.35 * dt;
@@ -2027,7 +2063,7 @@ function wildSpot() {
 function wildMonster(kind, x, z, elite) {
   if (blockedWater(x, z)) return null;
   let e = enemies.find(o => o.extra && o.kind === kind && !o.alive && !o.g.visible); // reuse one that went back to the dark
-  if (!e) { if (enemies.filter(o => o.extra).length >= WILD.cap + 6) return null; e = addEnemy(kind, x, z); e.extra = true; e.story = false; }
+  if (!e) { if (enemies.filter(o => o.extra && o.alive).length >= WILD.cap + 6) return null; e = addEnemy(kind, x, z); e.extra = true; e.story = false; } // (only the living count: dead bodies of another kind, like episode 1's small hounds, used to fill the cap and stop new monsters)
   const drop = kind === "hound" ? (elite ? (Math.random() < 0.12 ? "blue" : "green") : houndSpark()) : elite ? (kind === "spider" && Math.random() < 0.4 ? "blue" : "green") : "grey"; // (hounds roll what they ate; asked for a special one, it ate something good)
   if (kind === "hound") elite = drop !== "grey";
   e.home.set(x, 0, z); e.pos.set(x, groundAt(x, z), z); e.vel.set(0, 0, 0); e.yaw = rand(0, 6.3); standUp(e);
@@ -2142,9 +2178,79 @@ function talkOldMan() {
     ["The old man", "In order for me to teach you, you need to prove yourself in the hole.", "ep4_38"],
   ], () => { setQuest(6); caption("PROVE YOURSELF IN *THE HOLE*", CSS.gold); });
 }
+function ep4Part2() { // after the flash forward: GREY, EPISODE 4, PART 2 OF 2, and the recap in the show's voice
+      episode(4, "Part 2 of 2", CSS.purple, "#b68ee2");
+      later(3, () => playClip("ep4_44", '"Forty guards can\'t beat my mom." "Surrender your needle and we won\'t kill your husband." So she put her light out. Her needle went in the governor\'s box. And they locked her in with my dad.'));
+      later(17, () => { playClip("ep4_25", "She told me to go to the lighthouse. So I moved. I knew the way. We went every summer until I was nine. I thought it was a holiday."); caption("GO TO THE *LIGHTHOUSE*", CSS.gold, 3.6); });
+}
+const COLD4B = { on: false, t: 0, fired: new Set() };
+function startCold4b() {
+  buildDeep(); world.deep.visible = true; placeDeepGold(0); world.deepGold.visible = false; world.deepLight.intensity = 0;
+  if (!world.deepBoy) { world.deepBoy = figure({ spikes: true, scarf: true }); world.deepBoy.position.set(0, 0, -DEEP.hd + 3.2); world.deepBoy.add(glow(HEX.green, 1.2)); world.deep.add(world.deepBoy); }
+  world.deepBoy.visible = true; Object.assign(COLD4B, { on: true, t: 0, fired: new Set() });
+  screenOpen = true; $("hud").hidden = $("toast").hidden = $("prompt").hidden = $("tbTalk").hidden = $("keys").hidden = true; $("card").classList.remove("on"); SFX.mood("danger");
+}
+function updateCold4b(dt) {
+  if (!COLD4B.on) return;
+  COLD4B.t += dt; const T = COLD4B.t, cue = (k, at, fn) => { if (T >= at && !COLD4B.fired.has(k)) { COLD4B.fired.add(k); fn(); } };
+  cue("a", 0.1, () => { playClip("ep4_40", "A purple is one in a hundred thousand. I was looking at ten."); caption("I WAS LOOKING AT *TEN*", CSS.purple, 3); });
+  cue("b", 4.2, () => { playClip("ep4_41", "Nobody alive has ever seen a gold."); flash("rgba(255, 214, 96, .7)", .6); });
+  cue("c", 6.9, () => { playClip("ep4_45", "One was coming down the ladder."); card("GOLD", "Nobody alive has seen one", CSS.gold, false, 2.4); });
+  if (T > 5.5) { world.deepGold.visible = true; placeDeepGold(clamp((T - 5.6) / 7, 0, 0.55)); world.deepLight.intensity = 2.8; world.deepBurst.rotation.z += dt * 0.6; }
+  cue("z", 9.4, endCold4b);
+}
+function cold4bCamera() { const T = COLD4B.t, x = DEEP.x, z = DEEP.z, b = world.deepBoy.position; camera.up.set(0, 1, 0);
+  if (T < 2.5) { camera.position.set(x + 0.4, 2.3, z + b.z + 3.2); camera.lookAt(x, 2.1, z + b.z); } // his face, the purple crowd behind him
+  else if (T < 5.9) { camera.position.set(x - 1.6, 2.7, z + b.z - 1.6); camera.lookAt(x + 1.5, 1.6, z + 4); } // from behind him, among the ten
+  else { camera.position.set(x + 1.8, 1.4, z - DEEP.hd + 5.6); camera.lookAt(x, world.deepGold.position.y + 2, z - DEEP.hd + 1); } } // up the ladder: one was coming down
+function endCold4b() {
+  COLD4B.on = false; world.deep.visible = false; world.deepBoy.visible = false; world.deepLight.intensity = 0;
+  screenOpen = false; $("hud").hidden = false; $("keys").hidden = TOUCH; ep4Part2();
+}
 function talkHole() {
   if (S.quest < 6) return toast("The top of the wall was broken off.");
+  enterDeep();
+}
+// The hole under the lighthouse: a very long ladder from a bright square, down into a dark room. Ten of them, each with a purple
+// glowing at their chest. Then gold floods down from above: the old man, coming down the ladder in a starburst.
+const DEEP = { x: 11000, z: 11000, hw: 12, hd: 12, h: 28 };
+function buildDeep() {
+  if (world.deep) return;
+  const g = new THREE.Group(); g.position.set(DEEP.x, 0, DEEP.z); scene.add(g); world.deep = g;
+  const plank = canvasTex(64, 64, (x, w, h) => { x.fillStyle = "#28212e"; x.fillRect(0, 0, w, h); x.strokeStyle = "#3e3448"; x.lineWidth = 2; for (let y = 8; y < h; y += 16) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); } }, 6, 6);
+  world.deepWallM = new THREE.MeshLambertMaterial({ map: plank, side: THREE.BackSide });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(DEEP.hw * 2, DEEP.h, DEEP.hd * 2), world.deepWallM); box.position.y = DEEP.h / 2; g.add(box);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(DEEP.hw * 2, DEEP.hd * 2), lam(0x1d1823)); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.02; g.add(floor);
+  const lz = -DEEP.hd + 0.4, rails = [];
+  for (const sx of [-0.45, 0.45]) rails.push([new THREE.BoxGeometry(0.09, DEEP.h, 0.09), new V3(sx, DEEP.h / 2, lz)]);
+  for (let y = 0.35; y < DEEP.h; y += 0.55) rails.push([new THREE.BoxGeometry(0.9, 0.06, 0.07), new V3(0, y, lz)]);
+  g.add(placed(merged(rails, false), lam(0xb9b0a0))); // the long pale ladder
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), basic(0xf3efe2)); sky.rotation.x = Math.PI / 2; sky.position.set(0, DEEP.h - 0.06, lz + 1.1); g.add(sky); // the bright square at the top
+  const sg = glow(0xffffff, 6); sg.position.set(0, DEEP.h - 2, lz + 1.1); g.add(sg);
+  world.deepCrowd = [];
+  const SPOTS = [[-8.6, -3.5], [-7.4, -6.6], [-5.6, -9.2], [-3.4, -10.6], [3.4, -10.6], [5.6, -9.2], [7.4, -6.6], [8.6, -3.5], [-6.2, -0.8], [6.6, -0.8]]; // round the ladder and him, never between
+  for (let i = 0; i < 10; i++) { const f = figure({ cheap: true, flatcap: i % 3 === 0 }); f.position.set(SPOTS[i][0], 0, SPOTS[i][1]);
+    f.rotation.y = Math.atan2(-f.position.x, -11 - f.position.z); f.userData.armR.rotation.x = -1.15; f.userData.foreR.rotation.x = -0.55;
+    const orb = glow(HEX.purple, 1.4); orb.position.set(0, -0.5, 0.1); f.userData.handR.add(orb); g.add(f); world.deepCrowd.push(f); } // ten purples
+  world.deepGold = figure({ beret: true, color: 0x3b3c41 }); world.deepGold.rotation.y = Math.PI; g.add(world.deepGold); // the old man
+  const burst = new THREE.Group(); for (let i = 0; i < 10; i++) { const ray = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 4.2), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); ray.rotation.z = i / 10 * Math.PI; burst.add(ray); }
+  burst.add(glow(HEX.gold, 8)); burst.position.set(0, 1.6, 0.3); world.deepGold.add(burst); world.deepBurst = burst; // a gold-white starburst at his hand
+  world.deepLight = new THREE.PointLight(HEX.gold, 0, 40, 2); g.add(world.deepLight);
+  g.visible = false;
+}
+function placeDeepGold(k) { const y = (DEEP.h - 6) * (1 - k); world.deepGold.position.set(0, y, -DEEP.hd + 0.95); world.deepGold.rotation.y = k >= 1 ? 0 : Math.PI; world.deepLight.position.set(0, y + 2, -DEEP.hd + 2.5); }
+function enterDeep() { // "I climbed down slowly."
+  buildDeep(); world.deep.visible = true; placeDeepGold(0); world.deepGold.visible = false; world.deepLight.intensity = 0;
+  room = { kind: "deep", from: holeSpot.pos.clone(), t: 0, fog: "deep", fogNear: 6, fogFar: 64 };
+  clearKnives(); P.pos.set(DEEP.x + 1.2, 0, DEEP.z - DEEP.hd + 5.6); P.vy = 0; P.yaw = Math.PI; camYaw = Math.PI * 0.86; camPitch = 0.22; snapCamera(); // (off the ladder, turned back to it)
   dialog(HOLE_LINES, () => { flash("rgba(255, 214, 96, .85)", .8); voteCard4(); });
+}
+function deepCamera() { const r = room, x = DEEP.x, lz = DEEP.z - DEEP.hd, gy = r.gold !== undefined ? world.deepGold.position.y : 0;
+  camera.up.set(0, 1, 0); camera.position.set(x + 3.6, 4.4, lz + 11.5); camera.lookAt(x + 0.3, 2.2 + Math.min(gy, 9) * 0.55, lz + 1.5); }
+function updateDeep(dt) {
+  const r = room;
+  if (r.gold !== undefined) { const k = clamp((r.t - r.gold) / 4.6, 0, 1); world.deepGold.visible = true; placeDeepGold(k); world.deepLight.intensity = 2.6; world.deepBurst.rotation.z += dt * 0.6; } // he comes down the ladder
+  world.deepCrowd.forEach((f, i) => { f.position.y = Math.sin(r.t * 1.3 + i) * 0.03; });
 }
 
 // ---------------- the knife ----------------
@@ -2381,16 +2487,39 @@ function enterVisit() {
   room = { kind: "visit", from: new V3(PRISON_DOOR.x, 0, PRISON_DOOR.z), t: 0 };
   clearKnives(); P.pos.set(VISIT.x, 0, VISIT.z + 1.6); P.yaw = Math.PI; camYaw = Math.PI + 0.5; camPitch = 0.22; snapCamera(); // from the side, so Dad shows past him
   dialog([
-    ["", "Nine years. He looked at the scarf first. I showed him one inch of green.", "ep2_13"],
+    ["", "Nine years. He looked at the scarf first. I showed him one inch of green.", () => { room.inch = room.t; }, "ep2_13"],
     ["Dad", "Who else has seen that? Nobody? Then listen. There are no thieves in here.", "ep2_14"],
-    ["Dad", "Everyone in here can do what you did. So they lock us up, and we summon for them.", "ep2_15"],
+    ["Dad", "Everyone in here can do what you did. So they lock us up, and we summon for them.", () => { room.burst = room.t; }, "ep2_15"],
     ["Dad", "That free summon at graduation? It's not a gift. It's how they find us.", () => paper(`<small>GRADUATION SUMMONS</small><i>NAME \u00b7 COLOR?</i><em class="row">Maren <u>GREY</u></em><em class="row">Tobin <u>GREY</u></em><em class="row x">Geoffrey <u>GREY</u></em><em class="row">Oda <u>GREY</u></em><span>THE TEST</span>`, 8), "ep2_16"],
     ["", "I got half a knife that day. The luckiest thing that ever happened to me.", "ep2_17"],
-    ["Dad", "The hole by the door. Where the greys go. When nobody's looking, jump.", () => { room.visitEnd = true; }, "ep2_18"],
+    ["Dad", "The hole by the door. Where the greys go. When nobody's looking, jump.", () => { room.visitEnd = true; room.greys = room.t; }, "ep2_18"],
     ["", "Sterling had waited. Three people ahead of me. Two. One. My dad put three greys together.", () => { room.queueAt = room.t; }, "ep2_19"],
-    ["", "And the whole prison turned purple.", () => { world.dadGlow.visible = true; world.prisonGlow.visible = true; flash(CSS.purple); caption("PURPLE. *TWICE.*", CSS.purple); card("PURPLE", "1 in 100,000", CSS.purple); shakeT = .4; SFX.reveal("purple"); }, "ep2_20"],
+    ["", "And the whole prison turned purple.", () => { world.dadGlow.visible = true; world.prisonGlow.visible = true; world.dadPillar.visible = true; room.purple = true; room.fog = "prologue"; flash(CSS.purple); caption("PURPLE. *TWICE.*", CSS.purple); card("PURPLE", "1 in 100,000", CSS.purple); shakeT = .4; SFX.reveal("purple"); }, "ep2_20"],
     ["", "One in a hundred thousand. Twice. Every eye was on him. So nobody saw me jump.", "ep2_21"],
-  ], enterPit);
+  ], () => { room.jump = true; room.jumpT = room.t; caption("WHEN NOBODY'S LOOKING, *JUMP*", CSS.purple, 3); }); // every eye on Dad's purple: now he jumps, himself
+}
+const greyHole = place("The hole by the door", VISIT.x + 5.4, VISIT.z + 3.9, () => jumpHole(), "Jump in", 2.6); greyHole.inRoom = true; greyHole.shown = () => room && room.kind === "visit" && room.jump;
+function jumpHole() { if (!room || room.kind !== "visit" || !room.jump) return; room.jump = false; P.vy = 4; SFX.jump(); later(0.45, enterPit); }
+function updateVisit(dt) { // the summoning floor: pillars going off at the tables; the queue; the purple; the hole
+  const r = room, g = world.visitG;
+  if (!world.inchGlow.parent) player.userData.body.add(world.inchGlow);
+  world.inchGlow.visible = r.inch !== undefined && r.t - r.inch < 3;
+  r.nextPillar = (r.nextPillar || 0.6) - dt;
+  const fire = (x, z, col, dur) => { const p = world.visitPillars.find(q => !q.m.visible) || world.visitPillars[0]; p.t = 0; p.dur = dur; p.col = col;
+    p.m.material.color.setHex(col); p.m.position.set(x, 5, z); p.m.visible = true; p.ring.material.color.setHex(col); p.ring.position.set(x, 0.03, z); p.ring.visible = col !== 0xffffff; };
+  if (!r.purple && r.nextPillar <= 0) { const [x, z] = world.visitTables[Math.floor(Math.random() * world.visitTables.length)], k = Math.random();
+    fire(x + rand(-1.8, 1.8), z + rand(-0.3, 0.3), k < 0.86 ? 0xffffff : k < 0.97 ? HEX.green : HEX.blue, 1.3); r.nextPillar = rand(0.9, 2.2); }
+  if (r.burst !== undefined && !r.burstDone && r.t - r.burst > 1.2) { r.burstDone = true; fire(-6.0, -6.6, HEX.green, 2.6); fire(6.5, -11.4, HEX.blue, 2.6); later(0.5, () => { world.visitHelm.visible = true; }); SFX.reveal("green"); } // a green helmet comes out of one; a blue at the back
+  for (const p of world.visitPillars) if (p.m.visible) { p.t += dt; const k = p.t / p.dur, o = k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.15) / 0.85);
+    p.m.material.opacity = 0.8 * o; p.ring.material.opacity = 0.9 * o; p.m.scale.set(1 + (1 - o) * 0.6, 1, 1 + (1 - o) * 0.6); if (k >= 1) p.m.visible = p.ring.visible = false; }
+  if (r.greys !== undefined) { const k = (r.t - r.greys) / 1.4; world.visitJunk.forEach((j, i) => { const kk = k - i * 0.35; j.visible = kk > 0 && kk < 1; j.position.set(5.4 + (i ? 0.3 : -0.2), 3.2 - 3.6 * kk * kk, 3.9); j.rotation.x += dt * 5; }); } // a pan and a bucket go down it
+  if (r.queueAt !== undefined) world.visitQueue.forEach((p, i) => { const go = r.t - r.queueAt - (i === 0 ? 3.6 : i === 1 ? 5.0 : 1e9); if (go > 0) { const x = p.userData.qx = (p.userData.qx || p.position.x) + dt * 2.4; p.position.x = x; p.position.z += (2.6 - p.position.z) * Math.min(1, dt * 3); walkAnim(p, r.t + i, true, false, dt); if (x > 9.6) p.visible = false; } });
+  if (r.purple) { // every eye on Dad's table: the prisoners, the guards, Sterling
+    for (const p of world.visitCrowd) { const want = Math.atan2(0.9 - p.position.x, -3.8 - p.position.z); p.rotation.y = angleLerp(p.rotation.y, want, dt * 3); }
+    world.visitSterling.rotation.y = angleLerp(world.visitSterling.rotation.y, Math.atan2(0.9 - 8.3, -3.8 - 4.1), dt * 3);
+    world.dadPillar.material.opacity = 0.7 + Math.sin(r.t * 9) * 0.15;
+  }
+  if (r.jump && r.t - r.jumpT > 40) jumpHole(); // (and if he just stands there, the moment carries him in)
 }
 // ---------------- the Scrapworm (episode 2, the bottom of the drain) ----------------
 // The show: dark slate barrels like a giant eel, a long flat-topped snout full of white icicle fangs, one round eye. It rears
@@ -2537,7 +2666,50 @@ function voteCard3() { // "Do I fight her or run? Comment A or B."
     <button class="btn" data-vote3="b">B: Run. Keep my 24 sparks. Come back stronger.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said A.</p></div>`;
   $("menu").hidden = false; clearTimeout(E5.voteT); E5.voteT = setTimeout(() => castVote3("a"), 14000);
 }
-function castVote3(v) { clearTimeout(E5.voteT); if (menuKind === "vote3") closeMenu(); if (v === "b") toast("The comments said A: fight her.", 3); episode(4, "You voted A: fight her", CSS.purple, "#b68ee2"); }
+function castVote3(v) { clearTimeout(E5.voteT); if (menuKind === "vote3") closeMenu(); if (v === "b") toast("The comments said A: fight her.", 3); startCold4a(); }
+// Episode 4 opens inside the monster: Geoffrey on his back, beaten, and Mom standing over him whistling while a purple light
+// flies round the ribs. "This is me losing. That purple light is my mom. She hid it from everyone, even me." Then the title
+// (PART 1 OF 2), "2 MINUTES EARLIER", "Two minutes earlier, you told me to fight her", and her mouth against his reach.
+const COLD4A = { on: false, t: 0, fired: new Set(), g: null };
+function buildCold4a() {
+  if (COLD4A.g) return;
+  const g = new THREE.Group(); g.position.set(SINK.x, 0, SINK.z); scene.add(g); COLD4A.g = g;
+  const boy = figure({ spikes: true, scarf: true }), u = boy.userData; boy.rotation.order = "YXZ"; boy.rotation.set(-1.42, 0.5, 0); boy.position.set(-0.4, 0.32, 1.3); g.add(boy); COLD4A.boy = boy;
+  u.armR.rotation.x = -1.3; u.armL.rotation.x = -0.2; u.legL.rotation.x = -0.4; u.shinL.rotation.x = 0.8;
+  const chest = new THREE.Mesh(cap(0.15, 0.66), basic(HEX.green)); chest.position.set(0, 1.97, 0.01); chest.scale.z = 0.85; u.body.add(chest); // the breastplate
+  const gaunt = new THREE.Mesh(cap(0.1, 0.44, 0.085), basic(0x9fd4ff)); gaunt.position.y = -0.22; u.foreR.add(gaunt);
+  for (const sh of [u.shinL, u.shinR]) { const b = new THREE.Mesh(cap(0.09, 0.38, 0.08), basic(HEX.green)); b.position.set(0, -0.55, 0.01); sh.add(b); }
+  const knife = new THREE.Mesh(bladeG, knifeLit); knife.position.set(0, -0.72, 0.03); u.handR.add(knife);
+  const m = figure({ hood: true }); m.position.set(1.3, 0, -0.6); m.rotation.y = -0.5; m.userData.armR.rotation.x = -0.5; g.add(m); COLD4A.mom = m;
+  COLD4A.arcs = [0, 1, 2].map(i => { const a = new THREE.Mesh(new THREE.TorusGeometry(0.22 + i * 0.16, 0.025, 4, 14, Math.PI * 0.7), basic(0xf2f3f5)); a.position.set(1.3, 3.15 + i * 0.12, -0.6); a.rotation.set(0, 0.4, Math.PI * 0.15); g.add(a); return a; }); // whistling
+  COLD4A.needle = new THREE.Group(); const nd = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 1.4, 5), basic(0xf3dcff)); nd.rotation.z = Math.PI / 2; COLD4A.needle.add(nd, glow(HEX.purple, 3.4)); g.add(COLD4A.needle);
+  COLD4A.light = new THREE.PointLight(HEX.purple, 0, 26, 2); g.add(COLD4A.light);
+  g.visible = false;
+}
+function startCold4a() {
+  buildCold4a(); COLD4A.g.visible = true; Object.assign(COLD4A, { on: true, t: 0, fired: new Set(), rib: world.ribM.color.getHex() }); world.ribM.color.setHex(0x8b6fb8); COLD4A.light.intensity = 3;
+  screenOpen = true; $("hud").hidden = $("toast").hidden = $("prompt").hidden = $("tbTalk").hidden = $("keys").hidden = true; $("card").classList.remove("on"); SFX.mood("danger");
+}
+function updateCold4a(dt) {
+  if (!COLD4A.on) return;
+  COLD4A.t += dt; const T = COLD4A.t, cue = (k, at, fn) => { if (T >= at && !COLD4A.fired.has(k)) { COLD4A.fired.add(k); fn(); } };
+  const n = COLD4A.needle, a = T * 2.6; n.position.set(Math.cos(a) * 4.6, 3.2 + Math.sin(T * 4.1) * 1.4, Math.sin(a) * 4.6); n.rotation.y = -a; COLD4A.light.position.copy(n.position); // her needle, flying where she whistles
+  COLD4A.arcs.forEach((c, i) => { c.visible = Math.sin(T * 7 - i * 0.9) > -0.3; });
+  cue("a", 0.1, () => { playClip("ep4_00a", "This is me losing."); card("INSIDE THE MONSTER", "", "#ffffff", false, 1.8); });
+  cue("b", 2.2, () => { playClip("ep4_00b", "That purple light is my mom."); caption("THAT PURPLE LIGHT IS MY *MOM*", CSS.purple, 2.2); });
+  cue("c", 4.4, () => { playClip("ep4_00c", "She hid it from everyone, even me."); caption("SHE HID IT FROM *EVERYONE*. EVEN ME.", CSS.purple, 2.6); });
+  cue("z", 7.4, endCold4a);
+}
+function cold4aCamera() { const T = COLD4A.t, x = SINK.x, z = SINK.z; camera.up.set(0, 1, 0);
+  if (T < 4.4) { camera.position.set(x + 3.6, 2.4, z + 5.2); camera.lookAt(x + 0.3, 1.1, z + 0.4); } // the two of them under the ribs
+  else { camera.position.set(x + 0.9, 1.15, z + 3.4); camera.lookAt(x - 0.6, 0.45, z + 1.6); } } // close on him, lying there
+function endCold4a() {
+  COLD4A.on = false; COLD4A.g.visible = false; COLD4A.light.intensity = 0; world.ribM.color.setHex(COLD4A.rib);
+  screenOpen = false; $("hud").hidden = false; $("keys").hidden = TOUCH;
+  episode(4, "Part 1 of 2", CSS.purple, "#b68ee2");
+  later(1.6, () => { card("2 MINUTES EARLIER", "You voted A: fight her", CSS.purple, false, 3.6); playClip("ep4_00d", "Two minutes earlier, you told me to fight her."); });
+  later(5.6, () => card("HER MOUTH", "60 feet wide. My reach: 40", "#ff6b6b", false, 3.4));
+}
 function voteCard2() { // "Go back for him or run? Comment A or B."
   if (menuOpen) return;
   playClip("ep2_28", "Go back for him or run? Comment A or B.");
@@ -2547,7 +2719,51 @@ function voteCard2() { // "Go back for him or run? Comment A or B."
     <button class="btn" data-vote2="b">B: Run. Like he said. Without him.</button></div><p class="odds">Comment A or B. Voting closes in 24 hours. The comments said B.</p></div>`;
   $("menu").hidden = false; clearTimeout(E5.voteT); E5.voteT = setTimeout(() => castVote2("b"), 14000);
 }
-function castVote2(v) { clearTimeout(E5.voteT); if (menuKind === "vote2") closeMenu(); if (v === "a") toast("The comments said B: run.", 3); if (room && room.kind === "pit") exitPit(); }
+function castVote2(v) { clearTimeout(E5.voteT); if (menuKind === "vote2") closeMenu(); if (v === "a") toast("The comments said B: run.", 3); if (room && room.kind === "pit") startCold3(); } // (episode 3 opens on a flash forward too)
+// Episode 3's cold open: the sinkhole from outside, at night. A black ribbed dome with a crown of pale spikes, hounds pacing
+// round it. "This is a sinkhole. It has swallowed 40 hunters." It turns see-through: the hunters' packs inside. "That light
+// in its belly is me." It glows green from inside: a tiny Geoffrey down there with his arm up. Then the title card.
+const COLD3 = { on: false, t: 0, fired: new Set(), g: null, hounds: [] };
+function buildCold3() {
+  if (COLD3.g) return;
+  const sk = sinkholes[0], y = heightAt(sk.x, sk.z), g = new THREE.Group(); g.position.set(sk.x, y, sk.z); scene.add(g); COLD3.g = g; COLD3.at = new V3(sk.x, y, sk.z);
+  COLD3.domeM = new THREE.MeshLambertMaterial({ color: 0x0c0d10, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(4.6, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), COLD3.domeM); dome.scale.y = 0.8; dome.renderOrder = 3; g.add(dome);
+  COLD3.ribM = new THREE.MeshBasicMaterial({ color: 0x4d525a, transparent: true, opacity: 0.8, depthWrite: false });
+  for (let i = 0; i < 7; i++) { const rib = new THREE.Mesh(new THREE.TorusGeometry(4.63, 0.05, 4, 24, Math.PI), COLD3.ribM); rib.rotation.y = i / 7 * Math.PI; rib.scale.y = 0.8; rib.renderOrder = 4; g.add(rib); } // faint ribs, top to bottom
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.95, 5), basic(0xd9dde2)); sp.position.set(Math.cos(a) * 0.55, 3.95, Math.sin(a) * 0.55); sp.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25); g.add(sp); } // a crown of nine pale spikes
+  const base = new THREE.Mesh(new THREE.RingGeometry(4.4, 5.1, 30), basic(0x08090b)); base.rotation.x = -Math.PI / 2; base.position.y = 0.06; g.add(base);
+  const packM = lam(0x5e574c); for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.4, r = 1.4 + (i % 3) * 0.8, p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.65), packM); p.position.set(Math.cos(a) * r, 0.28, Math.sin(a) * r); p.rotation.y = a; g.add(p); } // the hunters' packs
+  COLD3.boy = figure({ spikes: true, scarf: true }); COLD3.boy.scale.setScalar(0.85); COLD3.boy.userData.armR.rotation.x = -2.9; COLD3.boy.rotation.y = 0.6; g.add(COLD3.boy); // a tiny Geoffrey, knife up like a torch
+  COLD3.glowIn = glow(HEX.green, 9); COLD3.glowIn.position.set(0, 2.6, 0); COLD3.glowIn.visible = false; g.add(COLD3.glowIn);
+  COLD3.apex = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 20), basic(HEX.green)); COLD3.apex.rotation.x = -Math.PI / 2; COLD3.apex.position.y = 3.72; COLD3.apex.visible = false; g.add(COLD3.apex);
+  COLD3.light = new THREE.PointLight(HEX.green, 0, 22, 2); COLD3.light.position.set(0, 2.4, 0); g.add(COLD3.light);
+  for (let i = 0; i < 5; i++) { const h = houndBody(1, 1); h.g.visible = false; COLD3.hounds.push({ ...h, a: i / 5 * Math.PI * 2 + (i % 2 ? 0.3 : 0), r: 8 + (i % 3) * 1.6, dir: i % 2 ? 1 : -1 }); } // hounds pacing round it
+  g.visible = false;
+}
+function startCold3() {
+  buildCold3(); COLD3.g.visible = true; COLD3.hounds.forEach(h => { h.g.visible = true; }); Object.assign(COLD3, { on: true, t: 0, fired: new Set() });
+  COLD3.domeM.color.setHex(0x0c0d10); COLD3.domeM.opacity = 1; COLD3.glowIn.visible = COLD3.apex.visible = false; COLD3.light.intensity = 0;
+  screenOpen = true; $("hud").hidden = $("toast").hidden = $("prompt").hidden = $("tbTalk").hidden = $("keys").hidden = true; $("card").classList.remove("on"); SFX.mood("danger");
+}
+function updateCold3(dt, t) {
+  if (!COLD3.on) return;
+  COLD3.t += dt; const T = COLD3.t, cue = (k, at, fn) => { if (T >= at && !COLD3.fired.has(k)) { COLD3.fired.add(k); fn(); } }, c = COLD3.at;
+  COLD3.hounds.forEach((h, i) => { h.a += h.dir * dt * 0.32; const x = c.x + Math.cos(h.a) * h.r, z = c.z + Math.sin(h.a) * h.r; h.g.position.set(x, heightAt(x, z), z); h.g.rotation.y = Math.atan2(-Math.sin(h.a) * h.dir, Math.cos(h.a) * h.dir);
+    const sw = Math.sin(t * 9 + i) * 0.45; h.legs[0].rotation.x = h.legs[3].rotation.x = sw; h.legs[1].rotation.x = h.legs[2].rotation.x = -sw; });
+  cue("a", 0.1, () => playClip("ep3_00", "This is a sinkhole. It has swallowed 40 hunters. That light in its belly is me."));
+  cue("b", 0.6, () => card("SINKHOLE", "Has swallowed 40 hunters", "#ffffff", true, 4));
+  if (T > 2.4) { const k = clamp((T - 2.4) / 0.8, 0, 1); COLD3.domeM.opacity = 1 - 0.68 * k; COLD3.domeM.color.setHex(T > 4.6 ? 0x1f6b3d : 0x5a5e66); } // see-through: the packs inside
+  cue("c", 4.7, () => { COLD3.glowIn.visible = COLD3.apex.visible = true; COLD3.light.intensity = 3.2; caption("THAT LIGHT IN ITS BELLY IS *ME*", CSS.green, 2.6); SFX.reveal("green"); }); // and it glows green from inside
+  cue("z", 7.5, endCold3);
+}
+function cold3Camera() { const T = COLD3.t, c = COLD3.at, k = smooth(clamp((T - 4.4) / 1.6, 0, 1));
+  camera.up.set(0, 1, 0); camera.position.set(c.x + 17 - 7 * k, c.y + 6.8 - 2.4 * k, c.z + 19 - 8 * k); camera.lookAt(c.x, c.y + 2, c.z); }
+function endCold3() {
+  COLD3.on = false; COLD3.g.visible = false; COLD3.hounds.forEach(h => { h.g.visible = false; }); COLD3.light.intensity = 0;
+  screenOpen = false; $("hud").hidden = false; $("keys").hidden = TOUCH;
+  exitPit();
+}
 function exitPit() {
   room = null; P.pos.set(DRAIN.x, 0, DRAIN.z); P.vy = 0; landSafely(); S.daylight = 0.1; setQuest(3); SFX.gush();
   camYaw = Math.atan2(MARSH.x - DRAIN.x, MARSH.z - DRAIN.z); snapCamera();
@@ -2698,9 +2914,7 @@ function momScene() {
     later(28.6, () => {
       mom.mode = "gone"; scene2 = null; for (const l of lanterns) l.b.visible = l.l.visible = false; world.forty.visible = world.fortyLamps.visible = false;
       setQuest(5); spawnRoad();
-      episode(4, "Part 2 of 2", CSS.purple, "#b68ee2");
-      later(3, () => playClip("ep4_44", '"Forty guards can\'t beat my mom." "Surrender your needle and we won\'t kill your husband." So she put her light out. Her needle went in the governor\'s box. And they locked her in with my dad.'));
-      later(17, () => { playClip("ep4_25", "She told me to go to the lighthouse. So I moved. I knew the way. We went every summer until I was nine. I thought it was a holiday."); caption("GO TO THE *LIGHTHOUSE*", CSS.gold, 3.6); });
+      startCold4b(); // (part 2 opens on a flash forward to the hole; then the title and the recap: ep4Part2)
     });
   });
 }
@@ -2983,8 +3197,7 @@ const T = { stick: null, look: null };
 const touchLayer = $("touch");
 touchLayer.addEventListener("touchstart", e => {
   if (e.target.closest(".tb")) return;
-  e.preventDefault();
-  if (dq) { advance(); return; }
+  e.preventDefault(); // (talk never stops the game: the stick and the look still work while someone talks; tap the words themselves to skip)
   for (const t of e.changedTouches) {
     if (t.clientX < innerWidth * 0.45 && !T.stick) { T.stick = { id: t.identifier, x: t.clientX, y: t.clientY }; const s = $("stick"); s.style.left = t.clientX + "px"; s.style.top = t.clientY + "px"; s.hidden = false; }
     else if (!T.look) T.look = { id: t.identifier, x: t.clientX, y: t.clientY };
@@ -3082,6 +3295,8 @@ function updatePlayer(dt, t) {
       } else if (room.kind === "shore") { nx.x = clamp(nx.x, SHORE.x - 90, SHORE.x + 90); nx.z = clamp(nx.z, SHORE.z - 32, SHORE.z + 120); // (the yard behind the lighthouse, down to the water)
         if (Math.abs(nx.x - SHORE.x) < 7.4 && Math.abs(nx.z - SHORE.z) < 5.9) { if (Math.abs(P.pos.x - SHORE.x) >= 7.4) nx.x = P.pos.x; else nx.z = P.pos.z; } // (the shed)
       } else if (room.kind === "cell") { nx.x = clamp(nx.x, JAIL.x - JAIL.hw + 1, JAIL.x + JAIL.hw - 1); nx.z = clamp(nx.z, JAIL.z - JAIL.hd + 1, JAIL.z + JAIL.hd - 1);
+      } else if (room.kind === "deep") { nx.x = clamp(nx.x, DEEP.x - DEEP.hw + 1, DEEP.x + DEEP.hw - 1); nx.z = clamp(nx.z, DEEP.z - DEEP.hd + 1.4, DEEP.z + DEEP.hd - 1);
+      } else if (room.kind === "visit") { nx.x = clamp(nx.x, VISIT.x - 8.6, VISIT.x + 8.6); nx.z = clamp(nx.z, VISIT.z - 1.05, VISIT.z + 5.2); // (the visitors' side of the poles)
       } else {
         const c = room.kind === "pit" ? PIT : room.kind === "visit" ? VISIT : SINK;
         const dx = nx.x - c.x, dz = nx.z - c.z, d = Math.hypot(dx, dz); if (d > c.r) { nx.x = c.x + dx / d * c.r; nx.z = c.z + dz / d * c.r; }
@@ -3330,6 +3545,8 @@ function updateRoom(dt, t) {
     if (room.t > 0.8 && P.pos.z - HOUSE.z > HOUSE.hd - 0.7 && Math.abs(P.pos.x - HOUSE.x + 1.5) < 0.95) leaveHouse();
     return;
   }
+  if (room.kind === "visit") return updateVisit(dt);
+  if (room.kind === "deep") return updateDeep(dt);
   if (room.kind === "pit") {
     updateWorm(dt, t);
     if (!room.bucket && WORM.bucketAt && world.bucket.visible && distXZ(P.pos, WORM.bucketAt) < 1.7) { // "So I grabbed a grey bucket. Worth nothing."
@@ -3448,6 +3665,11 @@ function camBlock(target, want) {
   return want;
 }
 function updateCamera(dt) {
+  if (COLD2.on) return cold2Camera();
+  if (COLD3.on) return cold3Camera();
+  if (room && room.kind === "deep") return deepCamera();
+  if (COLD4A.on) return cold4aCamera();
+  if (COLD4B.on) return cold4bCamera();
   if (E1.flash) { const x = HOUSE.x + 1.5, z = HOUSE.z - 2.15; camera.position.set(x + 0.4, 2.45, z + 3.9); camera.lookAt(x, E1.flash.kind === "dad" ? 2.2 : 1.25, z); return; } // (a flash of home)
   const target = P.pos.clone(); target.y += 2.3 * player.scale.y; // (lower for the kid)
   if (E1.pin && E1.boss) target.lerp(new V3(E1.boss.pos.x, target.y + 1.6, E1.boss.pos.z), 0.4); // pinned: frame him and the jaws over him
@@ -3471,6 +3693,10 @@ const nightWin = new THREE.Color(0xffc870), dayWin = new THREE.Color(0x4a4d52);
 const RIM_WHITE = new THREE.Color(1, 1, 1);
 function applyLight() { applySceneLight(); RIM.color.copy(scene.fog.color).lerp(RIM_WHITE, room ? 0.24 : 0.3); }
 function applySceneLight() {
+  if (COLD2.on) { scene.fog.color.setHex(0x0b0b10); scene.fog.near = 8; scene.fog.far = 95; hemi.intensity = .55; sun.intensity = .05; return; }
+  if (COLD3.on) { scene.fog.color.copy(FOG.night); scene.fog.near = 12; scene.fog.far = 95; hemi.intensity = .42; sun.intensity = .06; return; } // (the marsh at night)
+  if (COLD4A.on) { scene.fog.color.copy(FOG.prologue); scene.fog.near = 4; scene.fog.far = 42; hemi.intensity = .5; sun.intensity = .06; return; } // (inside her, purple-lit)
+  if (COLD4B.on) { scene.fog.color.copy(COLD4B.t > 5.5 ? FOG.deepgold : FOG.deep); scene.fog.near = 6; scene.fog.far = 64; hemi.intensity = .45; sun.intensity = .05; return; }
   if (E1.flash) { scene.fog.color.copy(E1.flash.kind === "dad" ? FOG.prologue : FOG.house); scene.fog.near = 4; scene.fog.far = 40; hemi.intensity = .7; sun.intensity = .08; return; }
   if (room) {
     scene.fog.color.copy(FOG[room.prologue ? "prologue" : room.kind === "sea" && room.under ? "under" : room.fog || room.kind]); scene.fog.near = room.fogNear || (room.kind === "sea" ? (room.under ? 2 : 30) : room.kind === "shore" ? 40 : room.kind === "ocean" || room.kind === "ship" ? 50 : room.kind === "cage" ? 30 : 4); scene.fog.far = room.fogFar || (room.kind === "visit" ? 26 : room.kind === "sea" ? (room.under ? 70 : 280) : room.kind === "shore" ? 420 : room.kind === "ocean" || room.kind === "ship" ? 560 : room.kind === "cage" ? 210 : 40);
@@ -3515,12 +3741,12 @@ let hudT = 0;
 function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
   const q = S.ep1 && S.ep1 !== "done" ? EP1Q[S.ep1] : QUESTS[S.quest];
-  $("qtitle").textContent = q.title; $("qhint").textContent = q.hint();
+  $("qtitle").textContent = q.title; $("qhint").textContent = room && room.kind === "visit" && room.jump ? "Every eye is on Dad's purple. Jump in the hole by the door." : q.hint();
   $("hearts").innerHTML = `<span class="lbl">GEOFFREY</span><div class="hpbar${P.hp / P.max <= 0.3 ? " low" : ""}"><i style="width:${Math.max(0, P.hp / P.max) * 100}%"></i></div>`;
   $("gems").innerHTML = `<span class="lbl">SPARKS</span>` + RANKS.map(r => `<span><i class="gem${r === "grey" ? " hollow" : ""}" style="--c:${CSS[r]}"></i>${S.sparks[r]}</span>`).join("");
   $("clock").textContent = S.wanted ? "WANTED" : room ? "" : S.ep1 && S.ep1 !== "done" ? (S.ep1 === "hunt" && E1.home ? DAYS[Math.min(3, total())] : "") : S.quest === 0 ? (S.sundown > 0 ? `Sundown ${Math.floor(S.sundown / 60)}:${String(Math.floor(S.sundown % 60)).padStart(2, "0")}` : "Sundown. Rent is due") : S.daylight < .3 ? "Night" : "";
   $("reach").innerHTML = S.reach >= 40 ? "<b>MY REACH</b>40 FEET" : "";
-  const tg = q.target && (!room || room.kind === "pit") ? q.target() : null;
+  const tg = room && room.kind === "visit" ? (room.jump ? greyHole.pos : null) : q.target && (!room || room.kind === "pit") ? q.target() : null;
   if (tg) {
     const dx = tg.x - P.pos.x, dz = tg.z - P.pos.z, d = Math.hypot(dx, dz), r = Math.atan2(dx, dz) - camYaw;
     $("arrow").style.transform = `rotate(${-r}rad)`; $("dist").textContent = d < 6 ? "Here" : `${Math.round(d)} ft`; $("compass").hidden = false;
@@ -3862,7 +4088,72 @@ function voteCard() { // the show's ending: what would you do? A or B
 function castVote(v) {
   clearTimeout(E1.voteT); if (menuKind === "vote") closeMenu();
   if (v === "a") toast("The comments voted B. Hide it.", 3);
-  S.ep1 = "done"; S.knife = "green"; S.reach = 4.5; S.collar = true; restoreSterling(); startEp2Open(); save();
+  S.ep1 = "done"; S.knife = "green"; S.reach = 4.5; S.collar = true; restoreSterling(); save(); startCold2(); // (episode 2 opens on a flash forward, then the title card)
+}
+// Episode 2's cold open is a flash forward: Geoffrey falling head first down a square drain shaft with the greys, a square of
+// purple light far above. "Today, I visited my dad in prison. This is me leaving. That purple light is my dad. And that is
+// why nobody leaves this way." Four shots: close and tumbling, straight down (the shaft's squares shrinking to a point),
+// straight up (the light turned into a diamond), and the bottom. Then the title card and the ash.
+const SHAFT = { x: 3300, z: 3300, w: 3, h: 98, cave: 14 };
+const COLD2 = { on: false, t: 0, fired: new Set(), junk: [], fig: null };
+function buildShaft() {
+  if (world.shaft) return;
+  const g = new THREE.Group(); g.position.set(SHAFT.x, 0, SHAFT.z); scene.add(g); world.shaft = g;
+  const w = SHAFT.w, h = SHAFT.h, C = SHAFT.cave, box = new THREE.Mesh(new THREE.BoxGeometry(w, h - C, w, 1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x23252a, side: THREE.BackSide })); box.position.y = C + (h - C) / 2; g.add(box);
+  box.geometry.groups = box.geometry.groups.filter(gr => gr.materialIndex !== 3); // (no floor: it opens into the cavern)
+  const cave = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, C, 24, 1, true), new THREE.MeshLambertMaterial({ color: 0x15161a, side: THREE.BackSide })); cave.position.y = C / 2; g.add(cave);
+  const ceil = new THREE.Mesh(new THREE.RingGeometry(w * 0.75, 17, 24), new THREE.MeshLambertMaterial({ color: 0x101114, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; ceil.position.y = C; g.add(ceil);
+  const edges = []; for (let y = C + 1.3; y < h; y += 2.6) for (const [ew, ed, ex, ez] of [[w, 0.08, 0, w / 2 - 0.05], [w, 0.08, 0, -w / 2 + 0.05], [0.08, w, w / 2 - 0.05, 0], [0.08, w, -w / 2 + 0.05, 0]]) edges.push([new THREE.BoxGeometry(ew, 0.08, ed), new V3(ex, y, ez)]);
+  g.add(placed(merged(edges, false), basic(0x666a72))); // the show draws the shaft as squares inside squares
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(w, w), basic(0xe2bdff)); top.rotation.x = Math.PI / 2; top.position.y = h - 0.05; g.add(top);
+  const tg = glow(HEX.purple, 16); tg.position.y = h - 3; g.add(tg);
+  for (const [x, z] of [[-1.1, -1.6], [1.0, -1.6], [-1.6, 0.6], [1.6, 0.9]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.6, 6), basic(0x14151a)); p.position.set(x, h + 0.8, z); g.add(p); } // four faces at the rim, looking down
+  const bottom = new THREE.Mesh(new THREE.PlaneGeometry(w * 6, w * 6), basic(0x060607)); bottom.rotation.x = -Math.PI / 2; bottom.position.y = -0.05; g.add(bottom);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(5.5, 14, 20, 1, true), new THREE.MeshBasicMaterial({ color: HEX.purple, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })); cone.position.y = 7; g.add(cone); // the purple light down the shaft
+  COLD2.worm = new THREE.Group(); { const sm = lam(0x3a3e45), rim = lam(0x5b6068); // something down here eats it: slate barrels, a long snout, white fangs
+    for (let i = 0; i < 7; i++) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.5, 12), sm); seg.rotation.z = Math.PI / 2; seg.position.set(-2.2 - i * 1.6, 1.05, 0); const band = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.16, 12), rim); band.rotation.z = Math.PI / 2; band.position.copy(seg.position); band.position.x += 0.7; COLD2.worm.add(seg, band); }
+    const snout = new THREE.Group(); snout.position.set(-1.2, 1.3, 0); COLD2.worm.add(snout);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 1.3), sm); top.position.set(1.2, 0.2, 0); snout.add(top);
+    for (let k = 0; k < 6; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 4), basic(0xeef0f2)); f.rotation.x = Math.PI; f.position.set(0.3 + k * 0.4, -0.25, k % 2 ? 0.45 : -0.45); snout.add(f); }
+    COLD2.jaw = new THREE.Group(); snout.add(COLD2.jaw); const low = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.3, 1.2), sm); low.position.set(1.2, -0.55, 0); COLD2.jaw.add(low);
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(0.22, 14), basic(0xf2f3f5)); eye.position.set(0.2, 0.32, 0.66); snout.add(eye); }
+  COLD2.worm.visible = false; g.add(COLD2.worm);
+  const jm = [lam(0x8c9198), lam(0x9aa0a8), lam(0x6f747a)], jg = [new THREE.CylinderGeometry(0.3, 0.22, 0.46, 10), new THREE.CylinderGeometry(0.32, 0.32, 0.06, 14), new THREE.BoxGeometry(0.42, 0.3, 0.9), new THREE.TorusGeometry(0.22, 0.06, 6, 12), new THREE.CylinderGeometry(0.1, 0.12, 0.6, 8)];
+  for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(jg[i % 5], jm[i % 3]); g.add(m); COLD2.junk.push({ m, x: rand(-1.1, 1.1), z: rand(-1.1, 1.1), lag: rand(-2.5, 3.5), spin: new V3(rand(-5, 5), rand(-5, 5), rand(-5, 5)) }); } // a bucket, a pan, a boot, a ring, a bottle...
+  for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(jg[i % 5], jm[i % 3]); const a = rand(0, 6.3), r = rand(0.3, 4.5); m.position.set(Math.cos(a) * r, 0.2, Math.sin(a) * r); m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3)); m.scale.setScalar(rand(1, 2.2)); g.add(m); } // the heap at the bottom
+  COLD2.fig = figure({ spikes: true, scarf: true }); const u = COLD2.fig.userData; u.armL.rotation.x = u.armR.rotation.x = -2.7; u.legL.rotation.x = 0.3; u.legR.rotation.x = -0.25; COLD2.fig.rotation.x = Math.PI; g.add(COLD2.fig); // head first, arms up
+  g.visible = false;
+}
+function startCold2() {
+  buildShaft(); world.shaft.visible = true; Object.assign(COLD2, { on: true, t: 0, fired: new Set() });
+  screenOpen = true; $("hud").hidden = $("toast").hidden = $("prompt").hidden = $("tbTalk").hidden = $("keys").hidden = true; $("card").classList.remove("on"); SFX.mood("danger"); // (the world holds still: it's a flash forward)
+}
+const cold2Y = T => SHAFT.h - 7 - T * 6.6 - Math.max(0, T - 7.8) ** 2 * 2; // (faster at the end: out of the shaft and into the cavern)
+function updateCold2(dt) {
+  if (!COLD2.on) return;
+  COLD2.t += dt; const T = COLD2.t, cue = (k, at, fn) => { if (T >= at && !COLD2.fired.has(k)) { COLD2.fired.add(k); fn(); } };
+  const y = cold2Y(T), f = COLD2.fig, at = new V3(SHAFT.x, y, SHAFT.z);
+  f.position.set(0, y, 0); f.rotation.y = T * 0.9; f.rotation.z = Math.sin(T * 2.1) * 0.25;
+  COLD2.junk.forEach((j, i) => { j.m.position.set(j.x, y + j.lag + Math.sin(T * 1.7 + i) * 0.4, j.z); j.m.rotation.x += j.spin.x * dt; j.m.rotation.y += j.spin.y * dt; j.m.rotation.z += j.spin.z * dt; });
+  cue("a", 0.1, () => { playClip("ep2_00a", "Today, I visited my dad in prison."); caption("TODAY I VISITED MY DAD IN *PRISON*", CSS.grey, 2.8); SFX.gush(); });
+  cue("b", 3.2, () => { playClip("ep2_00b", "This is me leaving."); caption("THIS IS ME *LEAVING*", CSS.grey, 1.9); });
+  cue("c", 5.3, () => { playClip("ep2_00c", "That purple light is my dad, and that is why nobody leaves this way."); caption("THAT PURPLE LIGHT IS MY *DAD*", CSS.purple, 2.4); });
+  cue("d", 7.8, () => { caption("AND THAT IS WHY NOBODY LEAVES *THIS WAY*", CSS.grey, 2.8); SFX.growl(at); COLD2.worm.visible = true; });
+  if (COLD2.worm && COLD2.worm.visible) { const k = clamp((T - 7.8) / 2.2, 0, 1); COLD2.worm.position.set(-14 + 14 * smooth(k), 0, 0.4); COLD2.worm.rotation.y = 0.15; COLD2.jaw.rotation.z = -0.9 * smooth(clamp((T - 9.2) / 1, 0, 1)); COLD2.jaw.parent.rotation.z = 0.5 * smooth(clamp((T - 9.0) / 1, 0, 1)); } // it slides in from the side and opens its jaws beneath him
+  cue("e", 10.6, () => { flash("rgba(255, 255, 255, .7)", .7); });
+  cue("z", 11.0, endCold2);
+}
+function cold2Camera() { // the four shots
+  const T = COLD2.t, y = cold2Y(T), x = SHAFT.x, z = SHAFT.z;
+  camera.up.set(0, 1, 0);
+  if (T < 3.2) { camera.position.set(x + 1.05, y - 2.4, z + 1.0); camera.lookAt(x, y + 1.6, z); } // close, tumbling with him, the light above
+  else if (T < 5.3) { camera.position.set(x + 0.2, y + 7.5, z + 0.25); camera.lookAt(x, y - 30, z); } // straight down: squares shrinking to a point
+  else if (T < 7.8) { camera.up.set(Math.SQRT1_2, 0, Math.SQRT1_2); camera.position.set(x, y - 2.5, z); camera.lookAt(x, SHAFT.h, z + 0.001); } // straight up: the square of light turned into a diamond
+  else { camera.position.set(x + 7.5, 2.3, z + 8.5); camera.lookAt(x, 7, z); } // the bottom: the cavern, the heap, the light, and something down here
+}
+function endCold2() {
+  COLD2.on = false; world.shaft.visible = false; camera.up.set(0, 1, 0); screenOpen = false; $("hud").hidden = false; $("keys").hidden = TOUCH; SFX.mood("calm");
+  startEp2Open();
 }
 function ep1Twice() { // "Green. Again. That's one in twenty, twice in a row. Nobody gets that."
   playClip(31, "Green. Again."); caption("GREEN. *AGAIN.*", CSS.green, 2);
@@ -4353,8 +4644,8 @@ function leaveCage() { // up the ladder, out by the lighthouse
   setQuest(8); endCard();
 }
 const HOLE_LINES = [["", "I climbed down slowly.", "ep4_39"], ["", "A purple is one in a hundred thousand. I was looking at ten.", () => { flash(CSS.purple, .5); caption("*10* PURPLES", CSS.purple, 2.4); }, "ep4_40"],
-  ["", "Nobody alive has ever seen a gold.", () => { flash("rgba(255, 214, 96, .8)", .7); caption("*GOLD*", CSS.gold, 2.4); }, "ep4_41"],
-  ["", "Ten purples and a gold. And my parents are still in a cell.", () => card("10 PURPLES", "1 gold", CSS.purple), "ep4_42"]];
+  ["", "Nobody alive has ever seen a gold.", () => { flash("rgba(255, 214, 96, .8)", .7); caption("*GOLD*", CSS.gold, 2.4); card("GOLD", "Nobody alive has seen one", CSS.gold); if (room && room.kind === "deep") { room.gold = room.t; room.fog = "deepgold"; } }, "ep4_41"],
+  ["", "Ten purples and a gold. And my parents are still in a cell.", () => { caption("THE *OLD MAN*", CSS.gold, 1.6); later(1.4, () => card("10 PURPLES", "1 gold", CSS.purple)); }, "ep4_42"]];
 function voteCard4() { // what would you do? A or B
   playClip("ep4_43", "Do I trust him or run? Comment A or B.");
   menuOpen = true; menuKind = "vote4";
@@ -4505,7 +4796,7 @@ function enterSea() {
   later(3, () => { setNotes([["200 EELS", "#ff7a6b"]]); E6.spawning = true; });
   later(5.4, () => { playClip("ep6_33", "The others each got ten. You have a dragon.", "The old man"); setNotes([["THE OTHERS: 10 EELS EACH", "#e9ebee"], ["ME: 200 EELS", "#ff7a6b"]]); });
   later(9.6, () => { playClip("ep6_34", "So I got on my dragon."); setNotes([["MY DRAGON", CSS.green]]); E6.ride = true; E6.stage = "eels"; E6.eelsAt = E6.t; });
-  later(12.4, () => { playClip("ep6_35", "Three heads biting. My knife. Forty feet out."); setNotes([["MY REACH: 40 FEET", "#9fd0ff"]]); toast(`Ride with WASD. Swing all the way around: ${PRESS} ${KEY.spin}.`, 5); });
+  later(12.4, () => { playClip("ep6_35", "Three heads biting. My knife. Forty feet out."); setNotes([["MY REACH: 40 FEET", "#9fd0ff"]]); toast(`Ride with ${TOUCH ? "the stick" : "WASD"}. Swing all the way around: ${PRESS} ${KEY.spin}.`, 5); });
   later(17.6, () => { playClip("ep6_36", "Eels chase what shines. He ate the ones that went for his throats."); setNotes([["THEY CHASE WHAT SHINES", "#e8c04a"], ["HIS THROATS SHINE TOO · HE ATE THOSE", "#e8c04a"]]); });
   later(22, () => { if (E6.stage === "eels") setNotes([]); });
 }
@@ -4685,7 +4976,7 @@ function leaveSea() { // (episode 7 picks up here: for now, back up by the light
   setQuest(9); endCard();
 }
 function seaHint() {
-  if (E6.stage === "eels") return `Ride with WASD. Swing all the way around (${KEY.spin}): forty feet. ${E6.kills} of 200.`;
+  if (E6.stage === "eels") return `Ride with ${TOUCH ? "the stick" : "WASD"}. Swing all the way around (${KEY.spin}): forty feet. ${E6.kills} of 200.`;
   if (E6.stage === "under") return E6.knifeArm ? (S.sparks.green >= 3 ? `Three greens. ${PRESS} ${KEY.summon}: summon right here.` : "They have my knife arm. Hold on.") : `One swing, both hands: ${PRESS} ${KEY.spin}.`;
   if (E6.stage === "tide") return "Something purple moved under the water, far out.";
   return "The sea gate. Two hundred eels.";
@@ -5789,6 +6080,10 @@ function endCard() {
 let last = performance.now(), clock = 0, slow = 0, timeScale = 1, autoQuality = true;
 function simulate(dt) {
   if (!busy()) { clock += dt; tick(dt, clock); }
+  if (COLD2.on) updateCold2(dt);
+  if (COLD3.on) updateCold3(dt, clock + COLD3.t);
+  if (COLD4A.on) updateCold4a(dt);
+  if (COLD4B.on) updateCold4b(dt);
   updatePlayer(busy() ? 0 : dt, clock);
   updateCamera(dt); applyLight(); syncLens(dt); placeBark();
   if (!screenOpen) hud(dt);
@@ -5870,6 +6165,14 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     ep2open: () => ({ on: E2.on, t: +E2.t.toFixed(1), count: +E2.count.toFixed(1), hidden: E2.hidden, out: E2.out, knife: S.knife, collar: G.collar.visible, report: $("report").classList.contains("on"), guards: E2.guards ? E2.guards.filter(e => e.g.visible).length : 0, sword: sterlingSword.visible }),
     ep1: () => ({ stage: S.ep1, knife: S.knife, dur: S.dur, beam: world.eventBeam.visible, boss: !!(E1.boss && E1.boss.alive), turn: E1.turn, pin: !!E1.pin, collar: G.collar.visible, ash: !!(world.ashHeap && world.ashHeap.visible), bossHp: E1.boss ? E1.boss.hp : null,
       flash: E1.flash ? E1.flash.kind : null, still: E1.boss ? +(E1.boss.still || 0).toFixed(2) : null, home: E1.home }),
+    visit: () => room && room.kind === "visit" ? { helm: world.visitHelm.visible, pillars: world.visitPillars.filter(p => p.m.visible).length, purple: !!room.purple, fog: room.fog || "", jump: !!room.jump, queue: world.visitQueue.filter(p => p.visible).length, hole: { x: greyHole.pos.x, z: greyHole.pos.z } } : null,
+    cold2: () => ({ on: COLD2.on, t: +COLD2.t.toFixed(1), shaft: !!(world.shaft && world.shaft.visible) }),
+    cold3: () => ({ on: COLD3.on, t: +COLD3.t.toFixed(1), dome: !!(COLD3.g && COLD3.g.visible) }),
+    cold4: () => ({ a: COLD4A.on, b: COLD4B.on, t: +(COLD4A.on ? COLD4A.t : COLD4B.t).toFixed(1) }),
+    deep: () => room && room.kind === "deep" ? { purples: world.deepCrowd.length, gold: world.deepGold.visible, goldY: +world.deepGold.position.y.toFixed(1), fog: room.fog } : null,
+    toCold4a: () => { closeMenu(); timers.length = 0; startCold4a(); }, toCold4b: () => { closeMenu(); timers.length = 0; startCold4b(); },
+    toCold3: () => { closeMenu(); timers.length = 0; S.daylight = 0.1; startCold3(); },
+    toCold2: () => { closeMenu(); timers.length = 0; S.ep1 = "done"; S.knife = "green"; S.collar = true; startCold2(); },
     cast: () => ({ dadScarf: !!(proFig.dad && proFig.dad.userData.scarfG && proFig.dad.userData.scarfG.visible), kidScarf: !!player.userData.scarfG.visible }),
     pickups: () => sparks.map(k => ({ x: k.m.position.x, z: k.m.position.z, rank: k.rank })),
     bossPos: () => E1.boss ? { x: E1.boss.pos.x, z: E1.boss.pos.z } : null, momPos: () => ({ x: mom.pos.x, z: mom.pos.z }),
