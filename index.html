@@ -326,7 +326,7 @@ const RIVER_Z = -184, RIVER_W = 22, SEA_Z = -284, LH_Z = -310;
 const roadX = z => 6 + Math.sin(z * 0.012) * 10;
 const LIGHTHOUSE = { x: roadX(LH_Z), z: LH_Z };
 const HOLE = { x: LIGHTHOUSE.x + 12, z: LH_Z + 5 };
-const BRIDGE_X = roadX(RIVER_Z), GAP = 4.5, BANK = 13, DECK_Y = 0.7, WATER_Y = -1.0;
+const BRIDGE_X = roadX(RIVER_Z), GAP = 4.5, BANK = RIVER_W + 1, DECK_Y = 0.7, WATER_Y = -1.0, PIT_D = 18; // (the deck runs out over the pit to the gap)
 const WET_ROAD = [[-164, -102], [-248, -206]], ROAD_MARSH = -0.95, ROAD_WATER_Y = -0.62; // where the road crosses open water
 const PRISON_DOOR = { x: PRISON.x + PRISON.hw + 1.8, z: PRISON.z }; // the one door, on the side facing town
 // the town wall, with a gate toward the road, the marsh, and each wood
@@ -355,8 +355,8 @@ function heightAt(x, z) {
   }
   const dM = Math.hypot(x - MARSH.x, z - MARSH.z);
   if (dM < MARSH.r) h = Math.max(-1.25, h - smooth(1 - dM / MARSH.r) * (2.4 + Math.sin(x * 0.11) * 1.1 + Math.cos(z * 0.13) * 1.1));
-  const dR = Math.abs(z - RIVER_Z);
-  if (dR < RIVER_W) { const k = smooth(dR / RIVER_W); h = h * k - 3 * (1 - k); }
+  const dR = Math.abs(z - RIVER_Z); // the pit under the bridge with no middle: steep sides, a long way down
+  if (dR < RIVER_W) { const k = smooth((dR - (RIVER_W - 7)) / 7); h = h * k - PIT_D * (1 - k); }
   const dL = Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z);
   if (dL < 28) { const k = smooth((dL - 12) / 16); h = h * k + 1.2 * (1 - k); }
   if (z < SEA_Z + 25) {
@@ -965,7 +965,7 @@ function spiderBody() {
   const pos = geo.attributes.position, col = [], c = new THREE.Color();
   // flat neutral greys like the show: pale ground, a paler town, darker marsh mud
   const hills = new THREE.Color(0x9b9da0), town = new THREE.Color(0xb4b6b9), road = new THREE.Color(0x8e9093),
-    marsh = new THREE.Color(0x898c91), mud = new THREE.Color(0x676a70), sand = new THREE.Color(0xb3b1ab), cliff = new THREE.Color(0x8c8e91);
+    marsh = new THREE.Color(0x898c91), mud = new THREE.Color(0x676a70), pitRock = new THREE.Color(0x34373c), sand = new THREE.Color(0xb3b1ab), cliff = new THREE.Color(0x8c8e91);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), h = heightAt(x, z);
     pos.setY(i, h);
@@ -974,6 +974,7 @@ function spiderBody() {
     if (z < -20 && z > LH_Z) c.lerp(road, smooth(1 - Math.abs(x - roadX(z)) / 5.5) * .9);
     c.lerp(marsh, Math.min(1, smooth(1 - Math.hypot(x - MARSH.x, z - MARSH.z) / MARSH.r) * 1.4));
     if (h < -0.4) c.lerp(mud, .5);
+    if (h < -3.5) c.lerp(pitRock, smooth((-h - 3.5) / 5) * 0.9); // (the pit under the bridge: dark rock, so the bones at the bottom show)
     if (z < SEA_Z + 30) c.lerp(h > 0.4 ? cliff : sand, .55);
     c.offsetHSL(0, 0, Math.sin(x * 0.37) * Math.cos(z * 0.29) * 0.03);
     col.push(c.r, c.g, c.b);
@@ -984,7 +985,7 @@ function spiderBody() {
   const water = new THREE.MeshLambertMaterial({ color: 0x3a414d, transparent: true, opacity: .92 });
   const m2 = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, RIVER_W * 2), water); m2.rotation.x = -Math.PI / 2; m2.position.set(0, WATER_Y, RIVER_Z);
   const m3 = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, 260), water); m3.rotation.x = -Math.PI / 2; m3.position.set(0, WATER_Y, SEA_Z - 100);
-  scene.add(m2, m3); // the marsh itself has no lake: it is pale mud and dark puddles, like the show
+  scene.add(m3); // the marsh itself has no lake: it is pale mud and dark puddles, like the show (and no river: the bridge stands over a dry pit)
 })();
 
 // solid things you bump into, kept in a grid so a lookup only checks what's nearby
@@ -1247,6 +1248,10 @@ function house(x, z, rot, w = 8, d = 7, sign) {
     for (const [z0, z1] of [[RIVER_Z + GAP, RIVER_Z + BANK], [RIVER_Z - BANK, RIVER_Z - GAP]]) for (const sd of [-1, 1]) { // the beams the planks sit on
       const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, z1 - z0 + 0.8), postM); beam.position.set(BRIDGE_X + sd * 2.2, DECK_Y - 0.22, (z0 + z1) / 2); scene.add(beam);
     }
+    for (const [z0, z1] of [[RIVER_Z + GAP, RIVER_Z + BANK], [RIVER_Z - BANK, RIVER_Z - GAP]]) for (const sd of [-1, 1]) { // side rails along the raised part, like the show
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, z1 - z0), postM); rail.position.set(BRIDGE_X + sd * 2.75, DECK_Y + 0.95, (z0 + z1) / 2); scene.add(rail);
+    }
+    for (const [dx, tilt, len] of [[-1.3, 0.5, 1.6], [0.9, 0.85, 1.2]]) { const br = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, len), wood); br.position.set(BRIDGE_X + dx, DECK_Y - 0.25, RIVER_Z + GAP - len / 2 + 0.2); br.rotation.x = -tilt; scene.add(br); } // (the near side ends in broken planks)
     // a frame over the gap, like episode 4: once you have the rope, it hangs from here
     const fz = RIVER_Z + GAP + 0.6;
     for (const sd of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 0.3), postM); post.position.set(BRIDGE_X + sd * 2.5, DECK_Y + 2.5, fz); scene.add(post); }
@@ -1254,25 +1259,69 @@ function house(x, z, rot, w = 8, d = 7, sign) {
     world.ropeHang = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.2, 5), basic(HEX.green)); world.ropeHang.position.set(BRIDGE_X, DECK_Y + 2.9, fz); world.ropeHang.add(glow(HEX.green, 1.6));
     world.ropeHang.visible = false; scene.add(world.ropeHang);
   }
-  // the lighthouse: white, with a red band, at the end of the road
-  const baseY = heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z);
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.8, 24, 18), lam(0xe9ebed)); tower.position.set(LIGHTHOUSE.x, baseY + 12, LIGHTHOUSE.z);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(3.28, 3.38, 3.2, 18), lam(0xb33a32)); band.position.set(LIGHTHOUSE.x, baseY + 13.5, LIGHTHOUSE.z);
-  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.4, 18), lam(0x2b2e33)); gallery.position.set(LIGHTHOUSE.x, baseY + 24.2, LIGHTHOUSE.z);
-  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 3, 12), basic(0xfff1c4)); lamp.position.set(LIGHTHOUSE.x, baseY + 25.9, LIGHTHOUSE.z);
-  const capTop = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2.4, 12), lam(0x2b2e33)); capTop.position.set(LIGHTHOUSE.x, baseY + 28.6, LIGHTHOUSE.z);
-  const ldoor = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), basic(0x4a3a2c)); ldoor.position.set(LIGHTHOUSE.x, baseY + 1.3, LIGHTHOUSE.z + 3.78);
-  scene.add(tower, band, gallery, lamp, capTop, ldoor);
-  const doorLamp = glow(HEX.lantern, 2.6); doorLamp.position.set(LIGHTHOUSE.x + 1.3, baseY + 2.4, LIGHTHOUSE.z + 3.9); scene.add(doorLamp);
+  // the lighthouse, as the show draws it: very tall and slim (15 to 20 people high), darkM grey-blue, a broad darkM red band over the door,
+  // a pointed roof, a white lamp throwing a long beam; a plank door with a warm lamp to its left; up to the right, a small lit window, crossbars broken, a black spider in it
+  const baseY = heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z), LT = 44, towerM = lam(0x4a4c58), darkM = lam(0x2b2e33), redM = lam(0x7a3a3b);
+  const rAt = y => 3.5 - 1.2 * y / LT; // (it tapers)
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(rAt(LT), rAt(0), LT, 20), towerM); tower.position.set(LIGHTHOUSE.x, baseY + LT / 2, LIGHTHOUSE.z);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(rAt(9.6) + 0.05, rAt(6) + 0.05, 3.6, 20), redM); band.position.set(LIGHTHOUSE.x, baseY + 7.8, LIGHTHOUSE.z);
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 0.4, 18), darkM); gallery.position.set(LIGHTHOUSE.x, baseY + LT + 0.2, LIGHTHOUSE.z);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 3, 12), basic(0xfff1c4)); lamp.position.set(LIGHTHOUSE.x, baseY + LT + 1.9, LIGHTHOUSE.z);
+  const capTop = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.2, 14), darkM); capTop.position.set(LIGHTHOUSE.x, baseY + LT + 5.5, LIGHTHOUSE.z);
+  const ldoor = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), basic(0x4a3a2c)); ldoor.position.set(LIGHTHOUSE.x, baseY + 1.3, LIGHTHOUSE.z + rAt(1.3) + 0.04);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.5, 0.06), darkM); handle.position.set(LIGHTHOUSE.x + 0.5, baseY + 1.3, LIGHTHOUSE.z + rAt(1.3) + 0.08);
+  scene.add(tower, band, gallery, lamp, capTop, ldoor, handle); rim(tower, 1.02); rim(capTop, 1.04); world.lighthouseTop = baseY + LT + 7.6; world.lighthouseBase = baseY;
+  const doorLamp = glow(HEX.lantern, 2.6); doorLamp.position.set(LIGHTHOUSE.x - 1.35, baseY + 2.5, LIGHTHOUSE.z + rAt(2.5) + 0.15); scene.add(doorLamp);
+  const lampBox = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.24), basic(0xfff0d0)); lampBox.position.copy(doorLamp.position); scene.add(lampBox);
+  { const wy = 11, wz = LIGHTHOUSE.z + rAt(wy) + 0.04, wx = LIGHTHOUSE.x + 1.5; // the little window, warm inside
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), basic(0xf2c879)); win.position.set(wx, baseY + wy, wz);
+    const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.32), darkM); frame.position.set(wx, baseY + wy, wz - 0.02);
+    const bar1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 0.05), darkM); bar1.position.set(wx - 0.12, baseY + wy + 0.12, wz + 0.02); bar1.rotation.z = 0.5;
+    const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.07, 0.05), darkM); bar2.position.set(wx + 0.25, baseY + wy - 0.25, wz + 0.02); bar2.rotation.z = -0.9;
+    const spider = new THREE.Group(); spider.position.set(wx + 0.28, baseY + wy + 0.28, wz + 0.04); // (a black spider in the corner)
+    spider.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), darkM)); for (let i = 0; i < 8; i++) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 0.02), darkM); const a2 = (i / 8) * Math.PI * 2; lg.position.set(Math.cos(a2) * 0.14, Math.sin(a2) * 0.14, 0); lg.rotation.z = a2; spider.add(lg); }
+    scene.add(frame, win, bar1, bar2, spider); }
   for (const [ox, oz, sz] of [[-4.5, 2, 1.6], [4.2, 3, 1.2], [-3, -4.4, 1.4], [5, -2, 1.8], [-5.4, -1, 1]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(sz, sz * 0.7, sz), lam(0x8d9094)); r.position.set(LIGHTHOUSE.x + ox, baseY + sz * 0.3, LIGHTHOUSE.z + oz); r.rotation.y = ox; scene.add(r); }
   const beamM = new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: .1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   world.beam = new THREE.Group(); world.beam.position.copy(lamp.position);
-  for (const sd of [1, -1]) { const beam = new THREE.Mesh(new THREE.ConeGeometry(5, 60, 18, 1, true), beamM); beam.geometry.translate(0, -30, 0); beam.rotation.z = sd * Math.PI / 2; world.beam.add(beam); }
+  for (const sd of [1, -1]) { const beam = new THREE.Mesh(new THREE.ConeGeometry(5, 70, 18, 1, true), beamM); beam.geometry.translate(0, -35, 0); beam.rotation.z = sd * Math.PI / 2; world.beam.add(beam); }
   scene.add(world.beam);
   const lg = glow(0xfff1c4, 16); lg.position.copy(lamp.position); scene.add(lg);
   world.beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xfff1c4, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
   world.beacon.visible = false; scene.add(world.beacon);
   addCollider({ x: LIGHTHOUSE.x, z: LIGHTHOUSE.z, r: 4.1 });
+  { // the bone pit: ribcages like fish bones, skulls with black dot eyes, grey crates, a shield, axes, grey bell helmets (the guards who went before)
+    const floor = -PIT_D + 0.05, stone = lam(0x6f7377), helmM = lam(0x8f949a), wood2 = lam(0x5a4d3f);
+    const ribs = (x, z, yaw, k) => { const g = new THREE.Group(); g.position.set(x, floor + 0.25 * k, z); g.rotation.y = yaw; g.scale.setScalar(k);
+      const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 5), BONE); spine.rotation.x = Math.PI / 2; g.add(spine);
+      for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.42 - i * 0.03, 0.04, 4, 10, Math.PI), BONE); r.position.z = -1 + i * 0.4; r.rotation.y = Math.PI / 2; g.add(r); } scene.add(g); };
+    const skull = (x, z, yaw) => { const g = new THREE.Group(); g.position.set(x, floor + 0.3, z); g.rotation.y = yaw; const b = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), BONE); b.scale.set(1, 0.9, 1.15); g.add(b);
+      for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), SOCKET); e.position.set(sx * 0.12, 0.05, 0.3); g.add(e); } scene.add(g); };
+    for (let i = 0; i < 7; i++) ribs(BRIDGE_X + rand(-9, 9), RIVER_Z + rand(-10, 10), rand(0, 6.3), rand(0.8, 1.3));
+    for (let i = 0; i < 7; i++) skull(BRIDGE_X + rand(-8, 8), RIVER_Z + rand(-9, 9), rand(0, 6.3));
+    for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1, 1.1), stone); c.position.set(BRIDGE_X + rand(-9, 9), floor + 0.5, RIVER_Z + rand(-9, 9)); c.rotation.y = rand(0, 3); scene.add(c); }
+    for (let i = 0; i < 4; i++) { const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), helmM); h2.position.set(BRIDGE_X + rand(-8, 8), floor, RIVER_Z + rand(-8, 8)); h2.rotation.set(rand(-0.6, 0.6), 0, rand(-0.6, 0.6)); scene.add(h2); }
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 3), helmM); shield.scale.set(1, 1, 1.4); shield.position.set(BRIDGE_X + 3, floor + 0.05, RIVER_Z - 2); shield.rotation.y = 0.6; scene.add(shield); rim(shield, 1.1);
+    for (let i = 0; i < 3; i++) { const ax = new THREE.Group(); ax.position.set(BRIDGE_X + rand(-7, 7), floor + 0.06, RIVER_Z + rand(-7, 7)); ax.rotation.set(Math.PI / 2, 0, rand(0, 6.3));
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 5), wood2), blade = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.05), helmM); blade.position.set(0.18, 0.6, 0); ax.add(shaft, blade); scene.add(ax); }
+  }
+  { // the shed behind the lighthouse: dark plank boards, a gable roof, big double doors with diagonal braces (the boat was in it, episode 7)
+    const sx = LIGHTHOUSE.x - 14, sz = LH_Z - 6, sy = heightAt(sx, sz), W = 8, D = 10, E = 4.2, R = 6.9, shedM = lam(0x1d2230), lineM = basic(0x5d6470);
+    const g = new THREE.Group(); g.position.set(sx, sy, sz); g.rotation.y = 0.35; scene.add(g); world.shed = g;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(W, E, D), shedM); box.position.y = E / 2; g.add(box); rim(box, 1.02);
+    const gable = new THREE.Shape(); gable.moveTo(-W / 2 - 0.4, 0); gable.lineTo(0, R - E); gable.lineTo(W / 2 + 0.4, 0); gable.lineTo(-W / 2 - 0.4, 0);
+    const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(gable, { depth: D + 0.8, bevelEnabled: false }), shedM); roof.position.set(0, E, -D / 2 - 0.4); g.add(roof); rim(roof, 1.02);
+    for (let i = -3; i <= 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, E - 0.2, 0.02), lineM); l.position.set(i * 1.1, E / 2, D / 2 + 0.02); g.add(l); } // (the boards)
+    for (const dx of [-1, 1]) { const door = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.9), lam(0x252b3a)); door.position.set(dx * 1, 1.95, D / 2 + 0.04); g.add(door);
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.1, 4.2, 0.03), lineM); brace.position.set(dx * 1, 1.95, D / 2 + 0.06); brace.rotation.z = dx * 0.45; g.add(brace); }
+    addCollider({ x: sx, z: sz, r: 6.4 });
+  }
+  [[MARSH.x - 38, MARSH.z - 40], [MARSH.x + 34, MARSH.z - 12], [MARSH.x - 4, MARSH.z + 42]].forEach(([cx, cz]) => { // the scrap piles the hounds feed at (episode 3: hounds eat scraps)
+    world.scrapPiles = (world.scrapPiles || 0) + 1;
+    const mats = [lam(0x5b6066), lam(0x6f747a), lam(0x4a4e53)], geos = [new THREE.BoxGeometry(1, 1, 1), new THREE.CylinderGeometry(0.4, 0.5, 1, 8), new THREE.ConeGeometry(0.7, 1.2, 6), new THREE.TorusGeometry(0.45, 0.12, 6, 12)];
+    for (let i = 0; i < 26; i++) { const a2 = rand(0, 6.3), r = rand(0, 4.2), x = cx + Math.cos(a2) * r, z = cz + Math.sin(a2) * r, m = new THREE.Mesh(geos[i % 4], mats[i % 3]), k = rand(0.4, 1.1);
+      m.scale.set(k, k * rand(0.4, 1), k); m.position.set(x, heightAt(x, z) + 0.2 * k + (4.2 - r) * 0.12, z); m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3)); scene.add(m); }
+  });
   // the hole: a hatch in the stone with a ladder down, beside the wall of summons (its top broken off), a faint gold light below
   const hy = heightAt(HOLE.x, HOLE.z), stone = lam(0x7d8085);
   for (const [ox, oz, w, d] of [[0, -1.5, 3.6, 0.6], [0, 1.5, 3.6, 0.6], [-1.5, 0, 0.6, 2.4], [1.5, 0, 0.6, 2.4]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, d), stone); b.position.set(HOLE.x + ox, hy + 0.15, HOLE.z + oz); scene.add(b); }
@@ -1734,6 +1783,7 @@ function addEnemy(kind, x, z, hp) {
   const e = Object.assign(body, { kind, K: KINDS[kind], pos: new V3(x, heightAt(x, z), z), home: new V3(x, 0, z), yaw: rand(0, 6.3), hp, maxHp: hp,
     alive: true, cd: 0, atk: 0, vel: new V3(), hitT: 0, deadT: 0, wanderTo: null, wt: 0, awake: false, shadow: blob(kind === "hound" ? 0.6 : kind === "deadwood" ? 1.7 : kind === "hare" ? 0.42 : kind === "spider" ? 1.0 : 0.85),
     story: true, extra: false, rise: 1, drop: "grey", elite: false, belly: null });
+  e.legRest = (e.legs || []).map(l => l.rotation.clone()); e.armRest = (e.arms || []).map(a => a.rotation.clone());
   e.g.position.copy(e.pos); enemies.push(e); return e;
 }
 function landSpot(cx, cz, r, lo = -0.6, hi = 2) {
@@ -1839,10 +1889,11 @@ const crows = (() => { // black crows circling over the woods, lifting higher wh
   for (let k = 0; k < 600 && fields.length < 40; k++) { const x = rand(-400, 400), z = rand(-230, 400); if (Math.hypot(x, z) > 85 && okSpot(x, z) && !blockedWater(x, z)) fields.push({ x, z }); }
   const n = 60 + fields.length * 6, geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.2, -0.6, 0.06, -0.12, 0, 0, -0.22, 0, 0, 0.2, 0, 0, -0.22, 0.6, 0.06, -0.12], 3)); geo.computeVertexNormals();
-  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x15171b, side: THREE.DoubleSide }), n); mesh.frustumCulled = false; scene.add(mesh);
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x15171b, side: THREE.DoubleSide });
   const spots = [...GROVES, { x: -40, z: 139 }, { x: 70, z: 129 }, { x: -60, z: -144 }, { x: 70, z: -149 }, { x: 10, z: 184 }, { x: 190, z: -80 }, { x: -190, z: -60 }, { x: 150, z: 250 }];
   const birds = Array.from({ length: n }, (_, i) => ({ c: spots[i % spots.length], r: rand(8, 24), a: rand(0, 6.3), h: rand(21, 30), sp: rand(0.25, 0.5) * (Math.random() < 0.5 ? -1 : 1), ph: rand(0, 6), lift: 0, perch: i % 2 === 0, air: 0, fly: 0 }));
   for (const f of fields) for (let k = 0; k < 6; k++) birds.push({ c: f, r: rand(0.8, 4.5), a: rand(0, 6.3), h: rand(14, 22), sp: rand(0.6, 1.0) * (Math.random() < 0.5 ? -1 : 1), ph: rand(0, 6), lift: 0, perch: true, air: 0, fly: 0, spread: rand(8, 16) });
+  const mesh = new THREE.InstancedMesh(geo, birdMat, birds.length); mesh.frustumCulled = false; scene.add(mesh); // (room for every bird, the resting flocks too)
   return { mesh, birds, spots: [...spots, ...fields], m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), s: new THREE.Vector3(), p: new THREE.Vector3() };
 })();
 function updateCrows(dt, t) {
@@ -1855,10 +1906,12 @@ function updateCrows(dt, t) {
       if (fright) b.fly = 7; b.fly = Math.max(0, b.fly - dt);
       const up = b.fly > 0; b.air += ((up ? 1 : 0) - b.air) * Math.min(1, dt * (up ? 1.4 : 0.45)); if (up) b.a += b.sp * dt * 2.2;
       const rr = b.r + b.air * (b.spread || 0), gx = b.c.x + Math.cos(b.a) * rr, gz = b.c.z + Math.sin(b.a) * rr, flying = b.air > 0.04; // they scatter outward as they rise
-      m.compose(p.set(gx, heightAt(gx, gz) + 0.12 + b.air * (b.h + 6), gz), q.setFromEuler(e.set(0, Math.atan2(-Math.sin(b.a) * b.sp, Math.cos(b.a) * b.sp), 0)), flying ? s.set(1, 1 + flap * 1.3, 1) : s.set(0.5, 0.35, 0.75));
+      if (b.lx !== undefined && (gx - b.lx) ** 2 + (gz - b.lz) ** 2 > 1e-6) b.yaw = Math.atan2(gx - b.lx, gz - b.lz); else if (b.yaw === undefined) b.yaw = Math.atan2(-Math.sin(b.a) * b.sp, Math.cos(b.a) * b.sp); b.lx = gx; b.lz = gz; // (they face the way they really fly, not sideways)
+      m.compose(p.set(gx, heightAt(gx, gz) + 0.12 + b.air * (b.h + 6), gz), q.setFromEuler(e.set(0, b.yaw, 0)), flying ? s.set(1, 1 + flap * 1.3, 1) : s.set(0.5, 0.35, 0.75));
     } else {
       b.lift += ((fright ? 14 : 0) - b.lift) * Math.min(1, dt * 0.7); b.a += b.sp * dt * (fright ? 2 : 1);
-      m.compose(p.set(b.c.x + Math.cos(b.a) * b.r, heightAt(b.c.x, b.c.z) + b.h + b.lift, b.c.z + Math.sin(b.a) * b.r), q.setFromEuler(e.set(0, Math.atan2(-Math.sin(b.a) * b.sp, Math.cos(b.a) * b.sp), 0)), s.set(1, 1 + flap * 1.3, 1));
+      const bx = b.c.x + Math.cos(b.a) * b.r, bz = b.c.z + Math.sin(b.a) * b.r; // (above the ground under the bird itself, not just under the middle of its circle)
+      m.compose(p.set(bx, Math.max(heightAt(b.c.x, b.c.z), heightAt(bx, bz)) + b.h + b.lift, bz), q.setFromEuler(e.set(0, Math.atan2(-Math.sin(b.a) * b.sp, Math.cos(b.a) * b.sp), 0)), s.set(1, 1 + flap * 1.3, 1));
     }
     crows.mesh.setMatrixAt(i, m);
   });
@@ -1920,6 +1973,11 @@ function ash(at) {
     fx.push({ kind: "ash", m: s, t: 0, dur: rand(.8, 1.3), vy: rand(.6, 1.6) });
   }
 }
+function smoke(at, n = 7, size = 1.6) { // a burst of white smoke, where a body was
+  for (let i = 0; i < n; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xf2f3f5, transparent: true, depthWrite: false, opacity: .7 }));
+    m.position.set(at.x + rand(-.6, .6) * size, at.y + rand(.3, 1.2) * size * .6, at.z + rand(-.6, .6) * size); m.scale.setScalar(size); scene.add(m);
+    fx.push({ kind: "smoke", m, t: 0, dur: rand(.6, .95), vy: rand(.8, 1.6), vx: rand(-1, 1), vz: rand(-1, 1), s0: size }); }
+}
 function puff(at, wet) { // dust (or a splash) kicked up by a running step
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: wet ? 0x8fa3b3 : 0xb9b2a5, transparent: true, depthWrite: false, opacity: .45 }));
   s.position.set(at.x + rand(-.3, .3), at.y + .25, at.z + rand(-.3, .3)); s.scale.setScalar(.6); scene.add(s);
@@ -1955,13 +2013,13 @@ function wildMonster(kind, x, z, elite) {
   if (blockedWater(x, z)) return null;
   let e = enemies.find(o => o.extra && o.kind === kind && !o.alive && !o.g.visible); // reuse one that went back to the dark
   if (!e) { if (enemies.filter(o => o.extra).length >= WILD.cap + 6) return null; e = addEnemy(kind, x, z); e.extra = true; e.story = false; }
-  const drop = elite ? ((kind === "hound" && Math.random() < 0.2) || (kind === "spider" && Math.random() < 0.4) ? "blue" : "green") : "grey";
-  e.home.set(x, 0, z); e.pos.set(x, groundAt(x, z), z); e.vel.set(0, 0, 0);
-  Object.assign(e, { alive: true, awake: false, deadT: 0, cd: 1, rise: 0, elite: !!elite, drop, base: elite ? 1.45 : rand(0.9, 1.12), wanderTo: null,
+  const drop = kind === "hound" ? (elite ? (Math.random() < 0.12 ? "blue" : "green") : houndSpark()) : elite ? (kind === "spider" && Math.random() < 0.4 ? "blue" : "green") : "grey"; // (hounds roll what they ate; asked for a special one, it ate something good)
+  if (kind === "hound") elite = drop !== "grey";
+  e.home.set(x, 0, z); e.pos.set(x, groundAt(x, z), z); e.vel.set(0, 0, 0); e.yaw = rand(0, 6.3); standUp(e);
+  Object.assign(e, { alive: true, awake: false, deadT: 0, cd: 1, rise: 0, elite: !!elite, drop, base: kind === "hound" ? (drop === "blue" ? 1.45 : drop === "green" ? 1.3 : rand(0.9, 1.12)) : elite ? 1.45 : rand(0.9, 1.12), wanderTo: null,
     huntR: kind === "hound" ? 65 : 0, creepR: kind === "deadwood" || kind === "tree" ? 46 : 0, leashR: 130 }); // wild ones come looking for him
-  e.maxHp = e.hp = kind === "deadwood" ? (elite ? 12 : 8) : kind === "tree" || kind === "spider" ? (elite ? 6 : 2) : (elite ? 3 : 1);
-  if (elite && !e.belly) { e.belly = glow(HEX[drop], kind === "deadwood" ? 3 : 1.8); e.belly.position.set(0, kind === "deadwood" ? 3.9 : kind === "tree" ? 1.9 : kind === "spider" ? 1.0 : kind === "hare" ? 0.5 : 1.45, 0.2); e.g.add(e.belly); }
-  if (e.belly) { e.belly.visible = !!elite; e.belly.material.color.setHex(HEX[drop]); }
+  e.maxHp = e.hp = kind === "deadwood" ? (elite ? 12 : 8) : kind === "tree" || kind === "spider" ? (elite ? 6 : 2) : kind === "hound" ? (drop === "blue" ? 3 : drop === "green" ? 2 : 1) : (elite ? 3 : 1);
+  paintSpark(e, drop);
   if (e.eyeM) e.eyeM.color.setHex(0x5c6166);
   e.g.visible = e.shadow.visible = true; e.g.scale.setScalar(0.01); e.g.position.copy(e.pos);
   if (kind === "deadwood" || kind === "tree") ash(e.pos);
@@ -1978,7 +2036,7 @@ function updateWild(dt) {
   const near = enemies.filter(e => e.alive && e.K.active() && distXZ(e.pos, P.pos) < 75), hares = near.filter(e => e.kind === "hare").length, foes = near.length - hares;
   if (enemies.filter(e => e.extra && e.alive).length >= WILD.cap) return;
   const s = wildSpot(); if (!s) return;
-  const elite = Math.random() < (strong ? 0.15 : 0.05), pack = (kind, n) => { for (let i = 0; i < n; i++) wildMonster(kind, s.x + rand(-3, 3), s.z + rand(-3, 3), elite && i === 0); };
+  const elite = Math.random() < (strong ? 0.15 : 0.05), pack = (kind, n) => { for (let i = 0; i < n; i++) wildMonster(kind, s.x + rand(-3, 3), s.z + rand(-3, 3), elite && i === 0 && kind !== "hound"); }; // (hounds carry their own roll)
   if (!night && hares < WILD.hares && Math.random() < 0.5) return pack("hare", 2 + (Math.random() < 0.5 ? 1 : 0)); // animals: hares in twos and threes
   if (foes >= want) return;
   if (night) { if (strong && Math.random() < 0.1) wildMonster("deadwood", s.x, s.z, elite); else pack("hound", Math.max(1, Math.min(want - foes, 2 + (Math.random() < 0.5 ? 1 : 0)))); } // nights belong to the hounds
@@ -3051,7 +3109,7 @@ function updatePlayer(dt, t) {
 }
 function updateEnemy(e, dt, t) {
   if (!e.alive) {
-    if (e.g.visible) { e.deadT += dt; if (e.deadT > 1.8) e.g.position.y -= dt * 1.4; if (e.deadT > 3) e.g.visible = e.shadow.visible = false; }
+    if (e.g.visible) { e.deadT += dt; if (e.deadT > 1.15 && !e.smoked) { e.smoked = true; smoke(e.g.position, e.kind === "deadwood" ? 12 : 7, e.kind === "deadwood" ? 2.6 : e.kind === "hare" ? 0.9 : 1.6); e.g.visible = e.shadow.visible = false; } }
     return;
   }
   const K = e.K, on = K.active();
@@ -3082,7 +3140,7 @@ function updateEnemy(e, dt, t) {
     if (e.kind === "deadwood" || e.kind === "tree") { // the trees creep closer while you're not looking
       if (seen && dP < (e.creepR || 30) && fromHome < leash) { target = P.pos; speed = 1.1; } else { target = fromHome > 1 ? e.home : null; speed = 2; }
     }
-    else if (e.kind === "hare" && ((seen && dP < 10) || (e.scare = nearestMonster(e.pos, 14)))) { // it bolts: from you, or from anything with teeth
+    else if (e.kind === "hare" && ((seen && dP < 10) || (e.scare = nearestMonster(e.pos, e.scare ? 26 : 20)))) { // it bolts: from you, or from anything with teeth (and keeps going till it's clear)
       const from = seen && dP < 10 ? P.pos : e.scare.pos, away = new V3(e.pos.x - from.x, 0, e.pos.z - from.z).normalize(); target = e.pos.clone().addScaledVector(away, 6); speed = K.speed; }
     else { e.wt -= dt; if (!e.wanderTo || e.wt <= 0) { e.wanderTo = e.home.clone().add(new V3(rand(-12, 12), 0, rand(-12, 12))); e.wt = rand(3, 6); } target = e.wanderTo; speed = e.kind === "hare" ? 2.6 : 2.2; }
   }
@@ -3110,14 +3168,31 @@ function updateEnemy(e, dt, t) {
   } else if (e.kind === "spider") { e.legs[0].rotation.y = a * 0.35; e.legs[1].rotation.y = -a * 0.35;
   } else if (e.legs.length >= 4) { e.legs[0].rotation.x = e.legs[3].rotation.x = a; e.legs[1].rotation.x = e.legs[2].rotation.x = -a; }
   e.g.position.copy(e.pos); e.g.rotation.y = e.yaw; e.g.scale.setScalar(e.base * (e.hitT > 0 ? 1.18 : 1)); e.hitT -= dt;
+  const half = { hound: 1.2, deadwood: 3, spider: 1.3, thing: 1.6 }[e.kind]; // four legs on a slope: the body follows the ground, nose up the hill (it used to stay level, front legs sunk in or in the air)
+  if (half) { const L = half * e.base, fx = Math.sin(e.yaw) * L, fz = Math.cos(e.yaw) * L, want = -Math.atan2(groundAt(e.pos.x + fx, e.pos.z + fz) - groundAt(e.pos.x - fx, e.pos.z - fz), 2 * L);
+    e.g.rotation.order = "YXZ"; e.pitch = (e.pitch || 0) + (clamp(want, -0.3, 0.3) - (e.pitch || 0)) * Math.min(1, dt * 8); e.g.rotation.x = e.pitch; }
   if (e.kind === "hare" && moving) e.g.position.y += Math.abs(Math.sin(t * 11 + e.home.x)) * 0.45; // hop
   e.shadow.position.set(e.pos.x, e.pos.y + .05, e.pos.z);
+}
+function standUp(e) { // (a body that toppled over when it died comes back upright: it used to come back lying on its side, walking sideways half in the ground)
+  for (let i = ragdolls.length - 1; i >= 0; i--) if (ragdolls[i].fig === e.g) ragdolls.splice(i, 1);
+  e.g.quaternion.setFromAxisAngle(UP, e.yaw); e.g.rotation.set(0, e.yaw, 0); e.pitch = 0;
+  (e.legs || []).forEach((l, i) => { if (e.legRest && e.legRest[i]) l.rotation.copy(e.legRest[i]); else l.rotation.set(0, 0, 0); });
+  (e.arms || []).forEach((a, i) => { if (e.armRest && e.armRest[i]) a.rotation.copy(e.armRest[i]); else a.rotation.set(0, 0, 0); });
+  if (e.head) e.head.rotation.set(0, 0, 0); if (e.jaw) e.jaw.rotation.set(0, 0, 0); e.smoked = false; e.hitT = 0;
+}
+const houndSpark = () => { const r = Math.random(); return r < 0.014 ? "blue" : r < 0.15 ? "green" : "grey"; }; // most hounds eat scraps (grey); some ate a hunter's gear (green); very rarely, something better (blue)
+function paintSpark(e, drop) { // a monster carries whatever it ate: better than grey, and it shows as a light in its belly
+  e.drop = drop; e.elite = drop !== "grey";
+  if (e.elite && !e.belly) { const k = e.kind; e.belly = glow(HEX[drop], k === "deadwood" ? 3 : 1.8); e.belly.position.set(0, k === "deadwood" ? 3.9 : k === "tree" ? 1.9 : k === "spider" ? 1.0 : k === "hare" ? 0.5 : 1.45, 0.2); e.g.add(e.belly); }
+  if (e.belly) { e.belly.visible = e.elite; e.belly.material.color.setHex(HEX[drop]); }
 }
 let respawnT = 0;
 function revive(e) {
   e.alive = true; e.hp = e.maxHp; e.awake = false; e.deadT = 0; e.rise = 0; if (e.eyeM) e.eyeM.color.setHex(0x5c6166);
   e.pos.set(e.home.x, groundAt(e.home.x, e.home.z), e.home.z); e.g.visible = e.shadow.visible = true; e.g.scale.setScalar(e.base);
-  e.g.quaternion.setFromAxisAngle(UP, e.yaw); if (e.legs) e.legs.forEach(l => { l.rotation.x = 0; l.rotation.z = 0; });
+  standUp(e);
+  if (e.kind === "hound" && S.quest > 3) { paintSpark(e, houndSpark()); e.base = e.drop === "blue" ? 1.45 : e.drop === "green" ? 1.3 : 1; e.maxHp = e.hp = e.drop === "blue" ? 3 : e.drop === "green" ? 2 : 1; e.g.scale.setScalar(e.base); } // (after the nine: the marsh hounds carry what they ate)
 }
 function updateEnemies(dt, t) {
   const live = enemies.filter(e => e.alive && e.g.visible); // keep them from standing inside each other
@@ -3133,7 +3208,7 @@ function updateEnemies(dt, t) {
 function updateGuards(dt, t) {
   for (const g of guards) {
     if (S.wanted && !g.dead && g.state !== "chase" && P.cloak <= 0 && !room) { g.state = "chase"; g.chase = 1e9; g.mark.visible = true; } // still wanted: back after you
-    if (g.dead) { g.deadT += dt; if (g.deadT > 30) g.g.position.y -= dt; if (g.deadT > 32) g.g.visible = g.shadow.visible = false; continue; }
+    if (g.dead) { g.deadT += dt; if (g.deadT > 30 && g.g.visible) { smoke(g.g.position, 6, 1.4); g.g.visible = g.shadow.visible = false; } continue; }
     if (g.sleepT > 0) { g.sleepT -= dt; g.g.position.copy(g.pos); walkAnim(g.g, t, false, false, dt); continue; } // the gold: asleep on his feet
     if (g.kb && g.kb.lengthSq() > 0.04) { g.pos.addScaledVector(g.kb, dt); g.kb.multiplyScalar(Math.pow(0.02, dt)); } // knocked back by a hit
     if (g.stagger > 0) g.stagger -= dt;
@@ -3142,14 +3217,14 @@ function updateGuards(dt, t) {
       const to = new V3(P.pos.x - g.pos.x, 0, P.pos.z - g.pos.z), d = to.length();
       if (P.cloak > 0 || g.chase <= 0 || (room && !S.wanted)) { g.state = "patrol"; g.mark.visible = false; }
       else if (room) { /* wanted, but you're indoors: they wait */ }
-      else if (S.wanted) { // they come with spears, and they don't stop until you're dead
-        to.normalize(); g.yaw = Math.atan2(to.x, to.z); if (d > 1.6 && g.stagger <= 0) g.pos.addScaledVector(to, 7.2 * dt);
+      else if (S.wanted) { // they come with spears, and they don't stop until you're dead (but they won't walk into a monster)
+        to.normalize(); const dir = steerClear(g.pos, to); g.yaw = Math.atan2(dir.x, dir.z); if (d > 1.6 && g.stagger <= 0) g.pos.addScaledVector(dir, 7.2 * dt);
         g.hitCD = (g.hitCD || 0) - dt; if (d < 2.4 && g.hitCD <= 0) { g.hitCD = 1.1; hurt(1); }
       }
-      else if (g.stagger <= 0) { to.normalize(); g.yaw = Math.atan2(to.x, to.z); g.pos.addScaledVector(to, 6.7 * dt); if (d < 1.7) { arrest(); return; } }
+      else if (g.stagger <= 0) { to.normalize(); const dir = steerClear(g.pos, to); g.yaw = Math.atan2(dir.x, dir.z); g.pos.addScaledVector(dir, 6.7 * dt); if (d < 1.7) { arrest(); return; } }
     } else {
-      const p0 = g.path(g.t); g.t += dt * g.speed; const p1 = g.path(g.t), m = nearestMonster(g.pos, 12); g.off = g.off || new V3();
-      if (m) { const away = new V3(g.pos.x - m.pos.x, 0, g.pos.z - m.pos.z).normalize(); g.off.addScaledVector(away, 6 * dt); g.yaw = Math.atan2(away.x, away.z); } else g.off.multiplyScalar(Math.pow(0.4, dt)); // guards run from monsters too
+      const m = nearestMonster(g.pos, g.fleeing ? 22 : 16), p0 = g.path(g.t); if (!m) g.t += dt * g.speed; const p1 = g.path(g.t); g.off = g.off || new V3(); // (he stops walking his round while a monster's near)
+      if (m) { const away = new V3(g.pos.x - m.pos.x, 0, g.pos.z - m.pos.z).normalize(); if (g.off.length() < 24) g.off.addScaledVector(away, 7 * dt); g.yaw = Math.atan2(away.x, away.z); } else g.off.multiplyScalar(Math.pow(0.4, dt)); // guards back away from monsters
       g.fleeing = !!m;
       g.pos.set(p1.x + g.off.x, 0, p1.z + g.off.z); const dx = p1.x - p0.x, dz = p1.z - p0.z; if (!m && Math.abs(dx) + Math.abs(dz) > 1e-5) g.yaw = angleLerp(g.yaw, Math.atan2(dx, dz), dt * 5);
     }
@@ -3159,6 +3234,12 @@ function updateGuards(dt, t) {
   }
 }
 const angleDiff = (a, b) => ((a - b + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+function steerClear(pos, dir) { // the way he wants to go, bent away from any monster close by; right next to one, he just backs off
+  const out = dir.clone(); let close = 1e9;
+  for (const e of enemies) { if (!e.alive || e.kind === "hare" || !e.g.visible || !e.K.active()) continue; const dx = pos.x - e.pos.x, dz = pos.z - e.pos.z, d = Math.hypot(dx, dz); if (d < 16 && d > 1e-3) { close = Math.min(close, d); out.x += dx / d * (16 - d) / 16 * 2.6; out.z += dz / d * (16 - d) / 16 * 2.6; } }
+  if (close < 8) { out.sub(dir); } // (too close: only away)
+  return out.lengthSq() > 1e-6 ? out.normalize() : dir;
+}
 function updateWatchers(dt, t) {
   if (room) return;
   const taken = [];
@@ -3265,6 +3346,7 @@ function updateSparks(dt) {
     const f = fx[i]; f.t += dt; const k = f.t / f.dur;
     if (f.kind === "ring") { f.m.scale.setScalar(Math.max(0.01, f.max * Math.min(1, k * 1.4))); f.mat.opacity = .9 * (1 - k); }
     else if (f.kind === "puff") { f.m.position.y += f.vy * dt; f.m.scale.setScalar(0.6 + k * 1.8); f.m.material.opacity = .45 * (1 - k); }
+    else if (f.kind === "smoke") { f.m.position.x += f.vx * dt; f.m.position.z += f.vz * dt; f.m.position.y += f.vy * dt; f.m.scale.setScalar(f.s0 * (1 + k * 1.6)); f.m.material.opacity = .7 * (1 - k); }
     else { f.m.position.y += f.vy * dt; f.m.scale.setScalar(1.2 + k * 2.5); f.m.material.opacity = .8 * (1 - k); }
     if (k >= 1) { scene.remove(f.m); fx.splice(i, 1); }
   }
@@ -3371,7 +3453,7 @@ function syncLens(dt) {
   const dL = distXZ(P.pos, LIGHTHOUSE), edge = camera.far - 30; // past that, the lighthouse lamp still shows on the horizon
   world.beacon.visible = !room && dL > edge;
   if (world.beacon.visible) {
-    const k = edge / dL, top = heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z) + 25.5;
+    const k = edge / dL, top = heightAt(LIGHTHOUSE.x, LIGHTHOUSE.z) + 45.9;
     world.beacon.position.set(P.pos.x + (LIGHTHOUSE.x - P.pos.x) * k, P.pos.y + (top - P.pos.y) * k, P.pos.z + (LIGHTHOUSE.z - P.pos.z) * k);
     world.beacon.scale.setScalar(Math.max(2.5, 26 * k)); world.beacon.material.opacity = .3 + .6 * (1 - S.daylight);
   }
@@ -5084,7 +5166,7 @@ function placeBeast(b, look) {
   b.spine.visible = L > 0.97; b.head.position.copy(H); b.head.lookAt(look); b.headGlow.position.copy(H);
 }
 function makeCrows() { return [0, 1, 2].map(i => { const c = makeBird("grey", 0.5); c.state = i ? "circle" : "perch"; c.a = i * 3; c.h = 12 + i * 3; c.g.visible = false; return c; }); }
-function updateCrows(dt, t) {
+function updateCrows9(dt, t) { // (episode 9's crows on the ship; NOT the world's birds: the same name used to replace them)
   E9.crows.forEach((c, i) => {
     if (!c.g.visible) return;
     if (c.state === "perch") { c.pos.set(OCEAN.x - 8.6, DECK + 0.9, OCEAN.z - 12); c.g.rotation.set(0, Math.PI / 2, 0); c.wings.forEach((w, j) => { w.rotation.z = (j ? -1 : 1) * 1.2; }); }
@@ -5279,7 +5361,7 @@ function updateEp9(dt, t) {
     if (showRope) { const a = new V3(), hb = new V3(); player.userData.handL.getWorldPosition(a); b.horn[1].getWorldPosition(hb); stretch(E9.ropeMesh, a, hb); }
   }
   if (E9.mastDown && E9.mastT < 1.2) { E9.mastT += dt; const th = 1.15 * smooth(Math.min(1, E9.mastT / 1.2)), M = E9.masts[0]; M.m.rotation.z = -th; M.m.position.set(18 * Math.sin(th), 8 + 18 * Math.cos(th), M.z); M.sail.rotation.z = -th; M.sail.position.set(24 * Math.sin(th), 8 + 24 * Math.cos(th), M.z + 0.6); if (E9.mastT >= 1.2) { SFX.land(); shakeT = .3; } }
-  updateCrows(dt, t);
+  updateCrows9(dt, t);
   if (E9.sparkT > 0) { E9.sparkT -= dt; const cr = E9.crows[1]; E9.sparkFx.forEach((s, i) => { s.visible = E9.sparkT > 0; s.position.set(cr.pos.x + (i ? 0.6 : -0.6), cr.pos.y + 1.4 + Math.sin(t * 3 + i) * 0.2, cr.pos.z); }); }
   if (world.cloudHalves && E9.split >= 0) { E9.split += dt; const dir = new V3(-Math.sin(0.7), 0, -Math.cos(0.7)); world.cloudHalves.forEach((h, i) => { h.position.copy(world.cloud.position).addScaledVector(dir, (i ? 1 : -1) * Math.min(160, E9.split * 40)); }); }
   if (E9.slashT > 0) { E9.slashT -= dt; if (E9.slashT <= 0) world.slash.visible = false; }
@@ -5660,6 +5742,16 @@ window.GAME = { get S() { return S; }, P, player, camera, crowd, townsfolk, ster
     ep10: () => ({ stage: E10.stage, t: E10.t, t2: E10.t2, room: room ? room.kind : "", notes: E5.notes.map(n => n[0]), aboard: !!E10.aboard, helmet: !!E10.helmetOn, gmDist: E10.gm ? +distXZ(E10.gm.position, P.pos).toFixed(1) : -1,
       asleep: { trinity: !!E10.sleepTrin, beast: !!E10.sleepBeast, cleo: !!E10.sleepCleo }, gear: [G.chest, G.helm, G.cape, G.bootL, G.gauntR].some(m => m.visible), green: heldKnife2.visible, sword: !!(E10.gm && E10.gm.userData.sword.visible),
       collarIn: !!E10.collarIn, collarHeld: !!E10.collarHeld, near: near && near.verb, fog: (room && room.fog) || "", door: E10.door ? +E10.door.rotation.y.toFixed(2) : 0, heads: DRAGON ? DRAGON.heads.filter(h => h.alive).length : 0 }),
+    hit: (i, n = 99) => { const e = enemies[i]; if (e && e.alive) hitEnemy(e, n, new V3(1, 0, 0.3).normalize()); return e ? e.alive : null; },
+    map: () => ({ pit: +groundAt(BRIDGE_X + 8, RIVER_Z).toFixed(1), top: +(world.lighthouseTop || 0).toFixed(1), base: +(world.lighthouseBase || 0).toFixed(1), shed: !!world.shed, piles: world.scrapPiles || 0 }),
+    houndSparks: n => { const c = { grey: 0, green: 0, blue: 0 }; for (let i = 0; i < n; i++) c[houndSpark()]++; return c; },
+    ground: (x, z) => groundAt(x, z),
+    crowMesh: () => crows.mesh, crowBird: i => crows.birds[i],
+    birdAudit: () => { let minClear = 1e9, maxFace = 0; const v = new V3(), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3();
+      crows.birds.forEach((b, i) => { if (i >= crows.mesh.count) return; crows.mesh.getMatrixAt(i, mt); mt.decompose(v, q, sc); minClear = Math.min(minClear, v.y - heightAt(v.x, v.z));
+        if (b.perch && b.air > 0.2 && b.lx !== undefined && b.px !== undefined) { const dx = b.lx - b.px, dz = b.lz - b.pz; if (dx * dx + dz * dz > 0.36) { const want = Math.atan2(dx, dz), f = new V3(0, 0, 1).applyQuaternion(q), got = Math.atan2(f.x, f.z); maxFace = Math.max(maxFace, Math.abs(angleDiff(want, got))); } }
+        b.px = b.lx; b.pz = b.lz; });
+      return { minClear: +minClear.toFixed(2), maxFace: +maxFace.toFixed(2), flying: crows.birds.filter(b => !b.perch || b.air > 0.2).length, rising: crows.birds.filter(b => b.perch && b.air > 0.2).length }; },
     toEp10: () => { closeMenu(); timers.length = 0; S.quest = 12; startEp10(); },
     toEp9: () => { closeMenu(); timers.length = 0; S.quest = 11; startEp9(); },
     toEp8: () => { closeMenu(); timers.length = 0; S.quest = 10; startEp8(); },
