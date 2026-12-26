@@ -3426,7 +3426,7 @@ function tick(dt, t) {
   P.cd -= dt; P.spinCD -= dt; P.hurtCD -= dt; P.cloakCD -= dt; P.goldCD = (P.goldCD || 0) - dt; P.calm += dt; P.swing -= dt; P.spinAnim -= dt; P.safeT -= dt;
   if (P.cloak > 0) { P.cloak -= dt; if (P.cloak <= 0) { player.userData.mat.opacity = 1; player.userData.mat.transparent = false; } }
   if (P.calm > 5 && P.hp < P.max) P.hp = Math.min(P.max, P.hp + dt * .25);
-  if (S.quest === 0 && !PRO.on && !E2.on && (!S.ep1 || S.ep1 === "done")) { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
+  if (S.quest === 0 && !PRO.on && !E2.on && S.ep1 === "done") { S.sundown = Math.max(0, S.sundown - dt); S.daylight = 0.55 + 0.45 * (S.sundown / 240); }
   updateTimers(dt); updateKnives(dt); updateEnemies(dt, t); updateGuards(dt, t); updateWatchers(dt, t); updateMother(dt);
   updateRoom(dt, t); updateSparks(dt); updatePeople(dt, t); updatePhysics(dt); updateSnow(dt, t); updateCrows(dt, t); updateTownsfolk(dt, t); updateTalk(dt); updateBarks(dt); updateEvent(dt, t); updatePrologue(dt, t); updateEp1(dt, t); updateEp2Open(dt, t); updateEp5(dt, t); updateEp6(dt, t); updateEp7(dt, t); updateEp8(dt, t); updateEp9(dt, t); updateEp10(dt, t); updateSleep(); triggers();
   if (!room && S.daylight < .4 && !inTown(P.pos) && Math.random() < dt * 0.6) SFX.chirp(); // crickets at night
